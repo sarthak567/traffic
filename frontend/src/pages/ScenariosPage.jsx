@@ -251,7 +251,7 @@ export default function ScenariosPage() {
 
   const doUpload = async (e) => {
     e.preventDefault()
-    if (!file) return
+    if (!file || uploading) return
     const fd = new FormData()
     fd.append('file', file)
     if (upName.trim()) fd.append('scenario_name', upName.trim())
@@ -293,7 +293,7 @@ export default function ScenariosPage() {
 
   const doGenerate = async (e) => {
     e.preventDefault()
-    if (!gen.preset) return
+    if (!gen.preset || generating) return
     setGenerating(true)
     setGenError(null)
     try {
@@ -338,7 +338,7 @@ export default function ScenariosPage() {
 
   const doCombine = async (e) => {
     e.preventDefault()
-    if (!comboCount) return
+    if (!comboCount || combining) return
     setCombining(true)
     setComboError(null)
     try {
@@ -358,6 +358,7 @@ export default function ScenariosPage() {
   }
 
   const runSignal = async (id) => {
+    if (runningId) return
     setRunningId(id)
     setActionError(null)
     try {
@@ -547,9 +548,11 @@ export default function ScenariosPage() {
             <ErrorNotice error={scenariosState.error} onRetry={scenariosState.reload} />
           </div>
         ) : !scenarios.length ? (
-          <EmptyState icon={FileSpreadsheet} title="No scenarios yet">
-            Upload a file, generate a preset, or combine approach videos above.
-          </EmptyState>
+          <div className="p-4">
+            <EmptyState icon={FileSpreadsheet} title="No scenarios yet">
+              Upload a file, generate a preset, or combine approach videos above. Valid files appear here with their records.
+            </EmptyState>
+          </div>
         ) : (
           <DataTable className="rounded-none border-0" maxHeight={560}>
             <thead>
@@ -568,7 +571,7 @@ export default function ScenariosPage() {
                 const valid = s.status !== 'invalid'
                 const selected = inspect?.scenario?.scenario_id === s.scenario_id
                 return (
-                  <tr key={s.scenario_id} className={selected ? 'bg-slate-700/30' : 'hover:bg-slate-800/30'}>
+                  <tr key={s.scenario_id} className={clsx('transition-colors duration-100', selected ? 'bg-slate-700/30' : 'hover:bg-slate-800/30')}>
                     <Td className="max-w-[280px]">
                       <button type="button" className="block max-w-full truncate text-left font-medium text-ink hover:underline" onClick={() => setInspect({ scenario: s })} title={scenarioName(s)}>
                         {scenarioName(s)}

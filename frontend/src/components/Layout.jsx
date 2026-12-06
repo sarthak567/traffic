@@ -126,7 +126,10 @@ function Sidebar({ collapsed: collapsedPref, onToggle, mobileOpen, onCloseMobile
           {!collapsed && (
             <div className="min-w-0 leading-tight">
               <div className="font-display text-[1.06rem] font-semibold text-ink">Traffic AI Control</div>
-              <div className="truncate text-[0.72rem] text-faint">CNN monitoring & adaptive signals · v1.0.0</div>
+              <div className="flex min-w-0 items-center gap-1.5 text-[0.72rem] text-faint">
+                <span className="truncate">CNN monitoring & adaptive signals</span>
+                <span className="shrink-0 rounded bg-slate-800/70 px-1 py-px text-[0.66rem] text-slate-300 tnum">v1.0</span>
+              </div>
             </div>
           )}
           {!isDesktop && (

@@ -26,7 +26,7 @@ function QuickAction({ to, icon: Icon, title, text }) {
   return (
     <Link
       to={to}
-      className="group flex items-start gap-3 rounded-lg border border-line bg-slate-950/30 px-3.5 py-3 transition-colors hover:border-line-strong hover:bg-slate-800/40"
+      className="focus-ring group flex items-start gap-3 rounded-lg border border-line bg-slate-950/30 px-3.5 py-3 transition-[background-color,border-color] duration-100 hover:border-line-strong hover:bg-slate-800/40"
     >
       <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-md bg-slate-800 text-slate-200 group-hover:text-white">
         <Icon size={17} />

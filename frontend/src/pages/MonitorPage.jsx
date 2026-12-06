@@ -132,7 +132,7 @@ export default function MonitorPage() {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!file || Object.keys(validation).length) return
+    if (!file || uploading || Object.keys(validation).length) return
     const fd = new FormData()
     fd.append('file', file)
     fd.append('mode', form.mode)

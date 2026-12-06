@@ -46,7 +46,7 @@ function SourceRow({ item, kind, isA, isB, onPickA, onPickB }) {
   return (
     <li
       className={clsx(
-        'group flex items-center gap-2 rounded-lg px-2 py-2 transition-colors',
+        'group flex items-center gap-2 rounded-lg px-2 py-2 transition-colors duration-100',
         isA ? 'bg-slate-700/40' : 'hover:bg-slate-800/40',
       )}
     >

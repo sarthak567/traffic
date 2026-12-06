@@ -25,7 +25,7 @@ function RunListItem({ r, active, onClick }) {
         type="button"
         onClick={onClick}
         className={clsx(
-          'flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors',
+          'focus-ring flex w-full items-start gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors duration-100',
           active ? 'bg-slate-700/40' : 'hover:bg-slate-800/40',
         )}
       >

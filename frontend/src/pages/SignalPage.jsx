@@ -525,7 +525,7 @@ export default function SignalPage() {
   }, [cfg])
 
   const run = async () => {
-    if (!source.id || Object.keys(numericErrors).length) return
+    if (running || !source.id || Object.keys(numericErrors).length) return
     setRunning(true)
     setRunError(null)
     try {

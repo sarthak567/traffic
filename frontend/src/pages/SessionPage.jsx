@@ -130,6 +130,7 @@ export default function SessionPage() {
   const runId = runResult?.runId || latestRun?.run_id || null
 
   const runControl = async (thenGo) => {
+    if (running) return null
     setRunning(true)
     setRunError(null)
     try {
