@@ -16,6 +16,11 @@ tables and caveats are in `docs/BENCHMARKS.md`.
 `sample_data/videos/detrac_MVI_39501_cloudy.mp4` through the real API. Delete `data\` and `storage\`
 to start empty again.
 
+The two clip files are gitignored (UA-DETRAC redistribution terms), so if this checkout has no
+`sample_data/videos/*.mp4`, drop any traffic-camera MP4 into that folder or upload it straight from
+the Monitor page — the pipeline is identical. `ground_truth.json` keeps the counting-benchmark
+numbers reproducible from the original sequences.
+
 Useful fallbacks: `.\start.ps1` needs the venv and `frontend\node_modules`; the backend alone is
 `.venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000` and then
 <http://127.0.0.1:8000> serves the built UI, <http://127.0.0.1:8000/docs> the API.

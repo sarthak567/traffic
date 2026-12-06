@@ -43,10 +43,13 @@ def main():
     per = [{**r, "baseline_map50": next((x["map50"] for x in b["per_class"] if x["class"] == r["class"]), "")}
            for r in t["per_class"]]
     counting = card.get("counting_benchmark", [])
+    sp = t.get("speed_ms") or {}
+    speed_md = " · ".join(f"{k} {sp[k]:.2f} ms" for k in ("preprocess", "inference", "postprocess")
+                          if isinstance(sp.get(k), (int, float)))
     plots_md = "".join(f"![{p.stem}](plots/{p.name})\n\n" for p in sorted((OUT / "plots").iterdir()))
 
     readme = f"""---
-license: agpl-3.0
+license: cc-by-nc-sa-3.0
 library_name: ultralytics
 pipeline_tag: object-detection
 tags:
@@ -85,7 +88,7 @@ The test split contains UA-DETRAC sequences that never appear in training (seque
 Per class (fine-tuned) with the COCO baseline's mAP@0.5 for comparison:
 
 {table(per, [("class", "class"), ("precision", "precision"), ("recall", "recall"), ("map50", "mAP@0.5"), ("map50_95", "mAP@0.5:0.95"), ("baseline_map50", "baseline mAP@0.5")])}
-Inference speed (test split, {card['training']['hardware']}): {t['speed_ms']}
+Inference speed per image at {card['training']['imgsz']} px (test split, {card['training']['hardware']}): {speed_md} — NMS is counted inside postprocess.
 
 ## Vehicle counting on held-out videos (ByteTrack)
 

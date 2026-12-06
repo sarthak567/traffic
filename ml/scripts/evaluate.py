@@ -289,7 +289,8 @@ def main():
             "epochs_requested": int(arg("epochs", 0) or 0), "epochs_completed": len(hist),
             "best_epoch": best.get("epoch"), "imgsz": int(arg("imgsz", 640) or 640), "batch": int(arg("batch", 16) or 16),
             "optimizer": arg("optimizer", "auto"), "patience": arg("patience"),
-            "augmentation": "Ultralytics defaults: mosaic (off for last 10 epochs), HSV jitter, random scale/translate, horizontal flip",
+            "augmentation": (f"Ultralytics defaults: mosaic (off for the last {arg('close_mosaic', '10')} epochs), "
+                             "HSV jitter, random scale/translate, horizontal flip"),
             "train_minutes": round(tinfo["train_seconds"] / 60, 1) if tinfo else train_minutes,
             "hardware": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU",
             "history": hist,

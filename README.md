@@ -8,7 +8,9 @@ the result in a 3D four-way intersection. Everything is stored in SQLite/Postgre
 served by a FastAPI backend to a React dashboard.
 
 The CNN is a **YOLOv8n** detector fine-tuned on UA-DETRAC + a COCO motorcycle subset to
-the four classes `car`, `motorcycle`, `bus`, `truck`.
+the four classes `car`, `motorcycle`, `bus`, `truck`. The trained weights are published at
+<https://huggingface.co/nikkuisgoodboy/traffic-yolov8n-vehicles> (6.5 MB) and `setup.ps1` downloads
+them automatically.
 
 ## What it does
 
@@ -252,7 +254,7 @@ traffic-ai-system/
 │  └─ dist/                 build output (gitignored; served by the backend when present)
 ├─ ml/
 │  ├─ scripts/              build_dataset.py, train.py, evaluate.py,
-│  │                        make_hf_release.py, remote_zip.py
+│  │                        benchmarks.py, make_hf_release.py, remote_zip.py
 │  ├─ datasets/             traffic4 YOLO dataset + caches (gitignored)
 │  └─ runs/                 Ultralytics train/eval runs (gitignored)
 ├─ models/
@@ -490,7 +492,9 @@ Seven ready-to-upload files (plus a table of what each one contains) are in
 - `sample_data/videos/` — two short UA-DETRAC sequences (`detrac_MVI_39501_cloudy.mp4`,
   `detrac_MVI_40774_night.mp4`) with `ground_truth.json` (sequence, weather, frames, fps,
   unique vehicles by class, ignored regions). Used by the counting benchmark in `evaluate.py`
-  and handy for a first upload.
+  and handy for a first upload. The clip files are gitignored (UA-DETRAC is only redistributable
+  under its own licence), so a fresh clone needs any traffic-camera MP4; `ground_truth.json`
+  documents the two sequences the benchmark numbers come from.
 - `sample_data/scenarios/` — seven generated CSVs (`doc_example`, `rush_hour`, `heavy_north`,
   `heavy_north_south`, `changing`, `balanced_medium`, `low_all`), all with the same parameters
   (300 s, 5 s interval, seed 7, start `2026-12-05T10:00:00`) and 60 records each.

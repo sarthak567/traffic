@@ -33,7 +33,7 @@ into val/test; COCO train2017 images go to train, val2017 to val/test.
 | val | 1,236 | 12,341 | 154 | 1,485 | 400 | 14,380 |
 | test | 1,156 | 11,175 | 145 | 1,404 | 308 | 13,032 |
 
-Trucks are ~1.7 % of the training boxes, which is why truck recall is the weakest class (below).
+Trucks are ~1.5 % of the training boxes, which is why truck recall is the weakest class (below).
 
 ## Model performance
 
@@ -148,9 +148,9 @@ Controller configuration: `four_phase`, min green 10 s, max green 60 s, yellow 3
 - at most 14 rendered vehicles per approach, displayed counts match the scaled record;
 - displayed lamps match the stored signal history; timeline record index matches the record.
 
-Performance measured by the self-test: a 3600 s run (36,000 steps) seeks in 143 ms forward and
-71 ms backward on the development machine; playback itself runs at 60 fps because it advances the
-engine incrementally.
+Performance measured by the self-test: a 3600 s run (36,000 steps) seeks in ~170 ms forward and
+~86 ms backward on the development machine (measured 168–176 ms and 85–89 ms over repeated runs);
+playback itself runs at 60 fps because it advances the engine incrementally.
 
 ## Not measured
 

@@ -11,18 +11,20 @@ number that was not measured.
 traffic-ai-system/
   .venv/                     Python 3.13 venv (CUDA torch 2.11, ultralytics 8.4) — already installed
   ml/                        dataset + training scripts (owned by lead)
-    scripts/build_dataset.py, train.py, evaluate.py
+    scripts/build_dataset.py, train.py, evaluate.py, benchmarks.py,
+            make_hf_release.py, remote_zip.py
     datasets/traffic4/       YOLO dataset (gitignored)
   models/
     yolov8n.pt               COCO-pretrained fallback weights
     traffic_yolov8n.pt       fine-tuned weights (appears when training finishes)
     model_card.json          training/eval metrics written by ml/scripts/evaluate.py
-    plots/                   confusion_matrix.png, PR_curve.png, results.png, val_batch*_pred.jpg ...
+    plots/                   train_*/test_* copies of results.png, labels.jpg,
+                             confusion_matrix*.png, Box*_curve.png, val_batch*_pred.jpg ...
   backend/                   FastAPI app (owned by backend agent)
     app/main.py, config.py, db.py, models.py, schemas.py
     app/routers/*.py
     app/services/video_analyzer.py, signal_controller.py, scenario_io.py,
-                 scenario_generator.py, storage.py, metrics.py
+                 scenario_generator.py, storage.py, levels.py, jobs.py
     tests/                   pytest
     requirements.txt
   frontend/                  React + Vite + Tailwind (JavaScript, not TS)
@@ -45,6 +47,7 @@ Run commands (Windows, from repo root):
 | DATABASE_URL | `sqlite:///<repo>/data/traffic.db` | any SQLAlchemy URL; Postgres/Supabase: `postgresql+psycopg://user:pass@host:5432/postgres` |
 | STORAGE_BACKEND | `local` | `local` or `supabase` |
 | STORAGE_DIR | `<repo>/storage` | local object storage root, served at `/media` |
+| WORK_DIR | `<repo>/data/work` | scratch space for uploads being processed (created on demand) |
 | SUPABASE_URL, SUPABASE_SERVICE_KEY, SUPABASE_BUCKET (`traffic-media`) | | used when STORAGE_BACKEND=supabase |
 | MODEL_PATH | `<repo>/models/traffic_yolov8n.pt` if it exists else `<repo>/models/yolov8n.pt` | detector weights |
 | DEVICE | auto (`0` if CUDA else `cpu`) | |
@@ -101,7 +104,7 @@ Progress: update `progress` (0–100) at least every ~2% and `status` (`queued` 
 
 String ids: sessions `sess_<10 hex>`, scenarios `scn_<10 hex>`, runs `run_<10 hex>`. Integer autoincrement for the rest. All timestamps stored as naive UTC-free local datetimes (as given in the data) — the API returns ISO 8601 strings without timezone.
 
-1. `traffic_sessions`: session_id PK, video_name, video_url, original_video_url, annotated_video_url, thumbnail_url, records_csv_url, start_time (processing start), end_time (processing end), recording_start, status, progress (float), error, mode, direction, interval_seconds, model_name, summary (JSON), created_at.
+1. `traffic_sessions`: session_id PK, video_name, video_url, original_video_url, annotated_video_url, thumbnail_url, records_csv_url, start_time (processing start), end_time (processing end), recording_start, status, progress (float), error, mode, direction, interval_seconds, model_name, params (JSON — conf/imgsz/stride/zones/line), video_key, summary (JSON), created_at.
 2. `traffic_measurements`: measurement_id PK, session_id FK nullable (cascade delete), scenario_id FK nullable (cascade delete), source_type (`video_generated` | `test_file` | `generated` | `combined` | `api`), timestamp, offset_seconds (float), north_count, south_count, east_count, west_count (int), north_density, south_density, east_density, west_density (`low|medium|high`), north_occupancy, south_occupancy, east_occupancy, west_occupancy (float nullable), total_vehicles, traffic_density, occupancy, congestion_status, class_counts (JSON nullable), line_crossings (int nullable). Index on (session_id, timestamp) and (scenario_id, timestamp).
 3. `traffic_scenarios`: scenario_id PK, file_name, scenario_name, created_at, source_type (`manual` | `generated` | `combined` | `api`), status (`valid` | `valid_with_warnings` | `invalid`), file_url, record_count, start_ts, end_ts, validation (JSON `{errors:[...], warnings:[...]}`), description, params (JSON).
 4. `signal_runs` (groups one controller execution): run_id PK, created_at, source_type (`video_generated` | `test_file`), source_id, source_name, mode (`adaptive` | `fixed`), config (JSON), metrics (JSON), baseline_metrics (JSON nullable), decision_hash, num_decisions, start_ts, end_ts, timeline (JSON — per-second samples, see §7).

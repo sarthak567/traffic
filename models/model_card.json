@@ -202,7 +202,7 @@
     "batch": 16,
     "optimizer": "AdamW",
     "patience": "20",
-    "augmentation": "Ultralytics defaults: mosaic (off for last 10 epochs), HSV jitter, random scale/translate, horizontal flip",
+    "augmentation": "Ultralytics defaults: mosaic (off for the last 8 epochs), HSV jitter, random scale/translate, horizontal flip",
     "train_minutes": 33.3,
     "hardware": "NVIDIA GeForce RTX 3060 Laptop GPU",
     "history": [
