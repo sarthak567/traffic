@@ -31,7 +31,8 @@ flowchart LR
 
 ## 2. Backend (Render example)
 
-Create a **Web Service** from the repository:
+Use the blueprint in `render.yaml` (Dashboard → New → Blueprint) or create a **Web Service**
+manually from the repository:
 
 - Build command:
   `pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu && pip install -r backend/requirements.txt`

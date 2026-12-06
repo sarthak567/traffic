@@ -74,6 +74,11 @@ with more truck data.
 | Detection + ByteTrack on the two demo clips (960×540) | 37–42 fps end-to-end, ~14 ms/frame inference |
 | Video pipeline on a 21.6 s / 540-frame clip | 21.6 s wall clock, 25.0 fps end-to-end including annotation + H.264 encode (measured through the API) |
 
+Image size trade-off (same weights, validation split): at `imgsz=640` mAP@0.5 is 0.7128 and inference
+2.47 ms/image; at `imgsz=800` mAP@0.5 is 0.7181 (+0.0053) and inference 3.06 ms/image (+24 %).
+The app defaults to 640 and lets the upload form choose up to 1920, so a demo can trade speed for
+accuracy without retraining.
+
 ## Counting benchmark (held-out video clips)
 
 Two UA-DETRAC sequences that are not in training, with ground-truth track IDs

@@ -3,8 +3,8 @@ Assemble the Hugging Face model release folder (ml/hf_release/) from the trained
 model_card.json and plots. Upload it with the hf CLI:
 
     .venv\\Scripts\\python ml\\scripts\\make_hf_release.py
-    hf repo create <user>/traffic-yolov8n-vehicles --repo-type model
-    hf upload <user>/traffic-yolov8n-vehicles ml/hf_release . --repo-type model
+    hf repos create <user>/traffic-yolov8n-vehicles --type model
+    hf upload <user>/traffic-yolov8n-vehicles ml/hf_release .
 """
 from __future__ import annotations
 
@@ -89,7 +89,9 @@ Inference speed (test split, {card['training']['hardware']}): {t['speed_ms']}
 
 ## Vehicle counting on held-out videos (ByteTrack)
 
-{table(counting, [("model", "model"), ("video", "video"), ("weather", "weather"), ("gt_unique_vehicles", "GT vehicles"), ("pred_unique_vehicles", "counted"), ("unique_pct_error", "error %"), ("frame_count_mae", "per-frame count MAE"), ("end_to_end_fps", "FPS")]) if counting else "_not run_"}
+{table(counting, [("model", "model"), ("video", "video"), ("weather", "weather"), ("gt_unique_vehicles", "GT vehicles"), ("pred_unique_vehicles", "all tracks"), ("pred_unique_moving", "moving"), ("unique_moving_pct_error", "moving error %"), ("frame_count_mae", "per-frame count MAE"), ("end_to_end_fps", "FPS")]) if counting else "_not run_"}
+
+UA-DETRAC ground truth counts vehicles it annotates (parked cars along the kerb are not annotated), so "all tracks" is larger than the GT; "moving" keeps tracks that travelled at least 3% of the frame diagonal and is the number to compare.
 
 ## Dataset
 

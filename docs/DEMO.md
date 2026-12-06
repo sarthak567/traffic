@@ -1,0 +1,110 @@
+# Demo walkthrough (for the project review)
+
+A 10-minute path through the system, in the order that tells the story: video → records →
+database → adaptive control → 3D simulation. Every number quoted below is measured; the full
+tables and caveats are in `docs/BENCHMARKS.md`.
+
+## 0. Prepare (once, before the review)
+
+```powershell
+.\setup.ps1            # first time only (or .\setup.ps1 -Cpu)
+.venv\Scripts\python.exe scripts\seed_demo.py   # optional: fills the dashboard with demo data
+.\start.ps1            # backend :8000 + frontend :5173, opens the browser
+```
+
+`seed_demo.py` creates three scenarios, one saved signal run and (unless `--no-video`) analyses
+`sample_data/videos/detrac_MVI_39501_cloudy.mp4` through the real API. Delete `data\` and `storage\`
+to start empty again.
+
+Useful fallbacks: `.\start.ps1` needs the venv and `frontend\node_modules`; the backend alone is
+`.venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000` and then
+<http://127.0.0.1:8000> serves the built UI, <http://127.0.0.1:8000/docs> the API.
+
+## 1. Dashboard — `/` (30 s)
+
+- KPI tiles: sessions, vehicles counted, measurements, scenarios, signal runs, alerts.
+- Pipeline diagram "camera → detector → tracker → records → controller → 3D".
+- Recent sessions / runs / alerts.
+- **Say:** the video is the input; everything else in the system is driven by the records it produces.
+
+## 2. Monitor — `/monitor` (2 min)
+
+- Drag `sample_data/videos/detrac_MVI_39501_cloudy.mp4`; keep `intersection`, interval 5 s, conf 0.30.
+- Upload progress, then live processing progress (the job runs in one background worker).
+- On a GPU the 21.6 s clip takes ~22 s; on CPU it takes minutes — do not wait in silence, explain
+  the pipeline while it runs.
+- When it completes the page opens the session automatically.
+
+## 3. Session analytics — `/sessions/<id>` (2 min)
+
+- Original vs annotated video: boxes with track IDs, classes, confidence, the four approach zones,
+  the counting line, live counts in the HUD.
+- KPIs: unique vehicles **split into moving vs static** (parked cars are not hidden), line crossings,
+  peak interval, alerts, processing speed, inference time, duration, frames.
+- Class distribution, per-approach counts over time, density/occupancy chart, records table.
+- Alerts are rule-based: high density, congestion after two consecutive high intervals, and a
+  stopped vehicle that *had moved before stopping* (parked cars are not reported).
+- Download CSV (same format as the scenario upload → can be re-used as a test file).
+- Buttons: **Run adaptive signal control**, **Open 3D simulation**.
+
+## 4. Scenarios — `/scenarios` (1.5 min)
+
+- Drag `sample_data/scenarios/doc_example.csv`: validation report (row numbers), preview table/chart,
+  status `valid`, 60 records. The first record is exactly the example from the project document
+  (N 60, S 10, E 20, W 5).
+- Generate a preset (`rush_hour`, seed 7, 300 s, 5 s) — deterministic: the same seed gives the same file.
+- Combine: pick single-approach sessions per direction to build a four-way scenario.
+
+## 5. Adaptive control — `/signal` (2.5 min)
+
+- Source: the `rush_hour` scenario, defaults (four-phase, 10/60 s green, 3 s yellow, 2 s all-red).
+- Run: intersection status, per-approach priorities, green allocation vs fixed-time, decision table
+  with a reason on every row (initial / extend / gap-out / early termination / switch / starvation guard).
+- Metrics vs fixed-time on the same demand: **+9.9 % average-wait improvement on `rush_hour`,
+  +41 % on `doc_example`, +49 % on `changing`** (see `docs/BENCHMARKS.md`).
+- Safety checks pass: never two conflicting greens, yellow + all-red between phases, greens within
+  min/max, every approach served within `max_wait`.
+- **Say:** the controller is deterministic — the same records and config always produce the same
+  decisions and the same `decision_hash` (this is asserted in the test suite).
+
+## 6. 3D simulation — `/simulation/<run_id>` (2 min)
+
+- The scene replays the saved run: lamps come from the stored signal history, vehicle counts from
+  the records, scaled 1:N above 14 models per approach.
+- Start/pause, speed 0.5–8×, seek slider, decision stepping; a sync panel compares the record,
+  the displayed vehicles and the backend signal at the current second.
+- **Say:** the simulation never decides signals; it renders the decisions produced by the controller.
+  The engine has a 46-check self-test (`node frontend/src/simulation/engine.selftest.mjs`) covering
+  determinism, seek identity and zero red-light crossings.
+
+## 7. Signal history — `/signal-history` (30 s)
+
+- Saved runs with source and improvement; detail view with the decision log and a Gantt chart of
+  signal states per direction.
+
+## 8. Model and dataset — `/model` (1 min)
+
+- Fine-tuned YOLOv8n on UA-DETRAC + COCO motorcycles, four classes; test mAP@0.5 **0.6435**
+  (COCO baseline 0.600), mAP@0.5:0.95 **0.4522** (0.4182), precision **0.837**, ~2.5 ms/image.
+- Per-class table (car 0.856, bus 0.863, motorcycle 0.603, truck 0.251 mAP@0.5 — truck is data-limited).
+- Counting benchmark on two held-out clips, with the parked-vehicle caveat stated.
+- Training plots served from `models/plots`; dataset composition from `dataset_stats.json`.
+
+## 9. If something goes wrong
+
+| Symptom | Fix |
+|---|---|
+| "Cannot reach the backend" | start uvicorn from the repository root (`backend.app.main:app`) |
+| Video stuck in `queued` | another job is running (one worker by design); wait or restart the backend |
+| Very slow processing | CPU inference; lower `imgsz` to 480 or raise `frame_stride` to 2 |
+| Model page empty | run `evaluate.py`; it writes `models/model_card.json` and the plots |
+| 3D page blank | a WebGL-capable browser; the page shows an explicit error otherwise |
+
+## 10. Honest limitations (say them before the examiner asks)
+
+- Detection/counting accuracy is measured on held-out data, not a field trial; parked vehicles
+  inflate live counts (the UI shows the moving/static split).
+- The controller is a deterministic simulation of a four-way intersection; the improvement
+  percentages compare two policies on the same recorded demand.
+- The 3D scene is a visualisation, not a traffic simulator.
+- Nothing here controls real signals or replaces traffic-engineering validation.

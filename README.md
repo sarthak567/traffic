@@ -260,7 +260,9 @@ traffic-ai-system/
 │  ├─ traffic_yolov8n.pt    fine-tuned detector (downloaded by setup.ps1 or produced by train.py)
 │  ├─ model_card.json       metrics written by evaluate.py
 │  └─ plots/                training/eval plots served at /static/model
+├─ scripts/seed_demo.py     optional demo data (scenarios + signal run + one video)
 ├─ database/schema.sql      PostgreSQL / Supabase DDL equivalent of models.py
+├─ render.yaml               Render blueprint for the backend (docs/DEPLOYMENT.md)
 ├─ sample_data/
 │  ├─ scenarios/            seven generated scenario CSVs + README
 │  └─ videos/               two UA-DETRAC demo clips + ground_truth.json
@@ -288,6 +290,13 @@ One-time setup, then start:
 powershell -ExecutionPolicy Bypass -File .\setup.ps1        # GPU: PyTorch CUDA 12.8 wheels
 powershell -ExecutionPolicy Bypass -File .\setup.ps1 -Cpu   # CPU-only PyTorch
 .\start.ps1
+```
+
+Optionally fill the app with demo material first (three scenarios, one saved signal run and
+one analysed video, all through the public API):
+
+```powershell
+.venv\Scripts\python.exe scripts\seed_demo.py
 ```
 
 `setup.ps1` creates `.venv`, installs PyTorch from the PyTorch index, installs
@@ -545,6 +554,8 @@ No accuracy, throughput or benchmark figure is claimed in this README: the measu
 - `docs/BENCHMARKS.md` — every measured number (model, counting, controller, simulation) with its
   methodology and caveats; `docs/benchmarks.json` is the machine-readable version produced by
   `ml/scripts/benchmarks.py`.
-- `docs/DEPLOYMENT.md` — Vercel + Render + Supabase setup, environment variables and limits.
+- `docs/DEPLOYMENT.md` — Vercel + Render + Supabase setup, environment variables and limits;
+  `render.yaml` is the matching Render blueprint.
+- `docs/DEMO.md` — a 10-minute walkthrough for the project review, with the numbers to quote.
 - `database/schema.sql` — PostgreSQL/Supabase DDL equivalent of the ORM models.
 - `sample_data/scenarios/README.md` — the generated scenarios and how to upload them.

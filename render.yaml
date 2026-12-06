@@ -1,0 +1,42 @@
+# Render blueprint for the FastAPI backend (see docs/DEPLOYMENT.md for the full setup).
+#
+# Deploy with: Render Dashboard -> New -> Blueprint -> point it at this repository.
+# The free instance (512 MB) is too small for PyTorch + YOLO; `plan: standard` (2 GB) is the
+# smallest plan that runs the video pipeline. Everything marked `sync: false` must be filled
+# in the dashboard before the first deploy.
+services:
+  - type: web
+    name: traffic-ai-backend
+    runtime: python
+    plan: standard
+    region: oregon
+    autoDeploy: false
+    buildCommand: >-
+      pip install --upgrade pip &&
+      pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu &&
+      pip install -r backend/requirements.txt
+    startCommand: uvicorn backend.app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: DEVICE
+        value: cpu
+      # Stay below the platform request-body limit (Render: 100 MB by default).
+      - key: MAX_UPLOAD_MB
+        value: "100"
+      # Frontend origin(s), e.g. https://your-app.vercel.app
+      - key: CORS_ORIGINS
+        sync: false
+      # Supabase Postgres. Without it the app uses SQLite on ephemeral disk and loses
+      # data on every deploy.
+      - key: DATABASE_URL
+        sync: false
+      - key: STORAGE_BACKEND
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: traffic-media
