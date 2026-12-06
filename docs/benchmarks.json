@@ -1,0 +1,723 @@
+{
+  "generated_at": "2026-12-06T23:41:00",
+  "controller": {
+    "config": {
+      "mode": "adaptive",
+      "phase_plan": "four_phase",
+      "min_green": 10,
+      "max_green": 60,
+      "yellow": 3,
+      "all_red": 2,
+      "seconds_per_vehicle": 2.0,
+      "lanes": 2,
+      "saturation_flow": 0.5,
+      "w_count": 1.0,
+      "w_density": 8.0,
+      "w_occupancy": 20.0,
+      "w_wait": 0.4,
+      "max_wait": 120,
+      "preempt_ratio": 2.0,
+      "fixed_green": 30,
+      "step": 1
+    },
+    "sources": [
+      {
+        "scenario": "doc_example",
+        "description": "Project-document example, then smooth continuation (12 presets list this one)",
+        "records": 60,
+        "sim_duration_s": 300.0,
+        "adaptive": {
+          "avg_wait_s": 41.72,
+          "max_wait_s": 125.0,
+          "total_delay_veh_s": 19655.0,
+          "vehicles_served": 243.0,
+          "num_decisions": 23,
+          "num_switches": 11,
+          "cycles": 2,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 33.0,
+              "green_share": 0.11,
+              "green_count": 3,
+              "avg_green_s": 11.0,
+              "max_wait_s": 125.0,
+              "served": 33.0
+            },
+            "south": {
+              "green_time_s": 170.0,
+              "green_share": 0.5667,
+              "green_count": 5,
+              "avg_green_s": 34.0,
+              "max_wait_s": 35.0,
+              "served": 170.0
+            },
+            "east": {
+              "green_time_s": 20.0,
+              "green_share": 0.0667,
+              "green_count": 2,
+              "avg_green_s": 10.0,
+              "max_wait_s": 125.0,
+              "served": 20.0
+            },
+            "west": {
+              "green_time_s": 20.0,
+              "green_share": 0.0667,
+              "green_count": 2,
+              "avg_green_s": 10.0,
+              "max_wait_s": 125.0,
+              "served": 20.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 125.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "fixed_time": {
+          "avg_wait_s": 70.89,
+          "max_wait_s": 110.0,
+          "total_delay_veh_s": 24062.0,
+          "vehicles_served": 258.0,
+          "num_decisions": 9,
+          "num_switches": 8,
+          "cycles": 2,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 78.0,
+              "green_share": 0.26,
+              "green_count": 3,
+              "avg_green_s": 26.0,
+              "max_wait_s": 110.0,
+              "served": 78.0
+            },
+            "south": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 60.0
+            },
+            "east": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 60.0
+            },
+            "west": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 60.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 110.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "improvement_pct": {
+          "avg_wait_pct": 41.1,
+          "total_delay_pct": 18.3,
+          "max_wait_pct": -13.6
+        },
+        "deterministic": true,
+        "adaptive_hash": "b3bd06b8c8d385cf94bd399145bbbb2778d06c5e5993031e3b4306c2a2fc2db2",
+        "fixed_hash": "64a5b1e6de849d3e72660052074b409e134020ef7aedcde17b0a66f67a8f161a"
+      },
+      {
+        "scenario": "rush_hour",
+        "description": "Demand ramps up and down with a rotating peak",
+        "records": 60,
+        "sim_duration_s": 300.0,
+        "adaptive": {
+          "avg_wait_s": 85.28,
+          "max_wait_s": 125.0,
+          "total_delay_veh_s": 29555.0,
+          "vehicles_served": 248.0,
+          "num_decisions": 21,
+          "num_switches": 10,
+          "cycles": 2,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 3,
+              "avg_green_s": 20.0,
+              "max_wait_s": 125.0,
+              "served": 60.0
+            },
+            "south": {
+              "green_time_s": 63.0,
+              "green_share": 0.21,
+              "green_count": 4,
+              "avg_green_s": 15.8,
+              "max_wait_s": 94.0,
+              "served": 63.0
+            },
+            "east": {
+              "green_time_s": 59.0,
+              "green_share": 0.1967,
+              "green_count": 2,
+              "avg_green_s": 29.5,
+              "max_wait_s": 125.0,
+              "served": 59.0
+            },
+            "west": {
+              "green_time_s": 66.0,
+              "green_share": 0.22,
+              "green_count": 2,
+              "avg_green_s": 33.0,
+              "max_wait_s": 125.0,
+              "served": 66.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 125.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "fixed_time": {
+          "avg_wait_s": 94.67,
+          "max_wait_s": 110.0,
+          "total_delay_veh_s": 30652.0,
+          "vehicles_served": 257.0,
+          "num_decisions": 9,
+          "num_switches": 8,
+          "cycles": 2,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 78.0,
+              "green_share": 0.26,
+              "green_count": 3,
+              "avg_green_s": 26.0,
+              "max_wait_s": 110.0,
+              "served": 77.0
+            },
+            "south": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 60.0
+            },
+            "east": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 60.0
+            },
+            "west": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 60.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 110.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "improvement_pct": {
+          "avg_wait_pct": 9.9,
+          "total_delay_pct": 3.6,
+          "max_wait_pct": -13.6
+        },
+        "deterministic": true,
+        "adaptive_hash": "f3dfe63f5b8aecdfcd5a452720aa0e4f0d935fa39be70f4a84df8ab3cc099dba",
+        "fixed_hash": "0f0d615d9d3809d05263aab591a804bc9052ee537cff39211f22797174c1b7c6"
+      },
+      {
+        "scenario": "heavy_north_south",
+        "description": "Two approaches heavy, the other two light",
+        "records": 60,
+        "sim_duration_s": 300.0,
+        "adaptive": {
+          "avg_wait_s": 71.78,
+          "max_wait_s": 140.0,
+          "total_delay_veh_s": 25099.0,
+          "vehicles_served": 252.0,
+          "num_decisions": 17,
+          "num_switches": 8,
+          "cycles": 2,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 88.0,
+              "green_share": 0.2933,
+              "green_count": 2,
+              "avg_green_s": 44.0,
+              "max_wait_s": 100.0,
+              "served": 88.0
+            },
+            "south": {
+              "green_time_s": 130.0,
+              "green_share": 0.4333,
+              "green_count": 3,
+              "avg_green_s": 43.3,
+              "max_wait_s": 93.0,
+              "served": 130.0
+            },
+            "east": {
+              "green_time_s": 20.0,
+              "green_share": 0.0667,
+              "green_count": 2,
+              "avg_green_s": 10.0,
+              "max_wait_s": 125.0,
+              "served": 20.0
+            },
+            "west": {
+              "green_time_s": 20.0,
+              "green_share": 0.0667,
+              "green_count": 2,
+              "avg_green_s": 10.0,
+              "max_wait_s": 140.0,
+              "served": 14.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 140.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "fixed_time": {
+          "avg_wait_s": 81.33,
+          "max_wait_s": 110.0,
+          "total_delay_veh_s": 29575.0,
+          "vehicles_served": 237.0,
+          "num_decisions": 9,
+          "num_switches": 8,
+          "cycles": 2,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 78.0,
+              "green_share": 0.26,
+              "green_count": 3,
+              "avg_green_s": 26.0,
+              "max_wait_s": 110.0,
+              "served": 78.0
+            },
+            "south": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 60.0
+            },
+            "east": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 44.0
+            },
+            "west": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 55.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 110.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "improvement_pct": {
+          "avg_wait_pct": 11.7,
+          "total_delay_pct": 15.1,
+          "max_wait_pct": -27.3
+        },
+        "deterministic": true,
+        "adaptive_hash": "b634afc5c6b5d4ae2f4655f4d7514e81ea93aabc171093a68a0c7102b97b1d2d",
+        "fixed_hash": "ea8d0d079a5c624e47b49fa3049ffe4a59000c602f5085822652ca0a6c9d996d"
+      },
+      {
+        "scenario": "changing",
+        "description": "Peak moves N -> S -> E -> W over the run",
+        "records": 60,
+        "sim_duration_s": 300.0,
+        "adaptive": {
+          "avg_wait_s": 38.82,
+          "max_wait_s": 125.0,
+          "total_delay_veh_s": 8567.0,
+          "vehicles_served": 253.0,
+          "num_decisions": 17,
+          "num_switches": 7,
+          "cycles": 1,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 1,
+              "avg_green_s": 60.0,
+              "max_wait_s": 118.0,
+              "served": 60.0
+            },
+            "south": {
+              "green_time_s": 73.0,
+              "green_share": 0.2433,
+              "green_count": 3,
+              "avg_green_s": 24.3,
+              "max_wait_s": 125.0,
+              "served": 69.0
+            },
+            "east": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 1,
+              "avg_green_s": 60.0,
+              "max_wait_s": 90.0,
+              "served": 60.0
+            },
+            "west": {
+              "green_time_s": 70.0,
+              "green_share": 0.2333,
+              "green_count": 3,
+              "avg_green_s": 23.3,
+              "max_wait_s": 125.0,
+              "served": 64.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 125.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "fixed_time": {
+          "avg_wait_s": 75.94,
+          "max_wait_s": 110.0,
+          "total_delay_veh_s": 14642.0,
+          "vehicles_served": 217.0,
+          "num_decisions": 9,
+          "num_switches": 8,
+          "cycles": 2,
+          "sim_duration_s": 300.0,
+          "num_records": 60,
+          "record_interval_s": 5.0,
+          "per_direction": {
+            "north": {
+              "green_time_s": 78.0,
+              "green_share": 0.26,
+              "green_count": 3,
+              "avg_green_s": 26.0,
+              "max_wait_s": 110.0,
+              "served": 74.0
+            },
+            "south": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 51.0
+            },
+            "east": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 107.0,
+              "served": 46.0
+            },
+            "west": {
+              "green_time_s": 60.0,
+              "green_share": 0.2,
+              "green_count": 2,
+              "avg_green_s": 30.0,
+              "max_wait_s": 110.0,
+              "served": 46.0
+            }
+          },
+          "safety": {
+            "conflicting_green_ticks": 0,
+            "missing_yellow": 0,
+            "missing_all_red": 0,
+            "min_green_violations": 0,
+            "max_green_violations": 0,
+            "passed": true
+          },
+          "starvation": {
+            "max_wait_s": 110.0,
+            "threshold_s": 120,
+            "unserved_with_demand": []
+          }
+        },
+        "improvement_pct": {
+          "avg_wait_pct": 48.9,
+          "total_delay_pct": 41.5,
+          "max_wait_pct": -13.6
+        },
+        "deterministic": true,
+        "adaptive_hash": "4f20d08255f1a68abb6c7fc8445f51b4922421bf72eaee66416fe7bd434c68c1",
+        "fixed_hash": "4e106dc11dbc31b7244e61cf99e8a37226a8643111570d7e418bded2af66cab8"
+      }
+    ]
+  },
+  "model": {
+    "trained": true,
+    "weights_size_mb": 6.51,
+    "parameters": 3138732,
+    "gflops": 8.75,
+    "test": {
+      "precision": 0.837,
+      "recall": 0.553,
+      "map50": 0.6435,
+      "map50_95": 0.4522
+    },
+    "test_per_class": [
+      {
+        "class": "car",
+        "precision": 0.9538,
+        "recall": 0.7513,
+        "map50": 0.8558,
+        "map50_95": 0.6029
+      },
+      {
+        "class": "motorcycle",
+        "precision": 0.7002,
+        "recall": 0.5172,
+        "map50": 0.6033,
+        "map50_95": 0.3936
+      },
+      {
+        "class": "bus",
+        "precision": 0.9427,
+        "recall": 0.7389,
+        "map50": 0.8634,
+        "map50_95": 0.6225
+      },
+      {
+        "class": "truck",
+        "precision": 0.7513,
+        "recall": 0.2045,
+        "map50": 0.2514,
+        "map50_95": 0.1899
+      }
+    ],
+    "val": {
+      "precision": 0.7587,
+      "recall": 0.6597,
+      "map50": 0.7128,
+      "map50_95": 0.4991
+    },
+    "baseline_coco_test": {
+      "precision": 0.6253,
+      "recall": 0.5878,
+      "map50": 0.6,
+      "map50_95": 0.4182
+    },
+    "speed": {
+      "inference_ms": 2.5,
+      "fps": 400.0,
+      "measured_on": "test split, imgsz 640, batch 16 (GPU)"
+    },
+    "counting_benchmark": [
+      {
+        "model": "fine-tuned YOLOv8n",
+        "video": "detrac_MVI_39501_cloudy.mp4",
+        "weather": "cloudy",
+        "frames": 540,
+        "gt_unique_vehicles": 28,
+        "pred_unique_vehicles": 93,
+        "pred_unique_moving": 39,
+        "unique_moving_abs_error": 11,
+        "unique_moving_pct_error": 39.3,
+        "unique_abs_error": 65,
+        "unique_pct_error": 232.1,
+        "frame_count_mae": 2.546,
+        "pred_unique_by_class": {
+          "car": 77,
+          "bus": 11,
+          "truck": 5
+        },
+        "gt_unique_by_class": {
+          "bus": 5,
+          "car": 23
+        },
+        "end_to_end_fps": 37.2,
+        "avg_inference_ms": 13.98
+      },
+      {
+        "model": "fine-tuned YOLOv8n",
+        "video": "detrac_MVI_40774_night.mp4",
+        "weather": "night",
+        "frames": 950,
+        "gt_unique_vehicles": 17,
+        "pred_unique_vehicles": 38,
+        "pred_unique_moving": 26,
+        "unique_moving_abs_error": 9,
+        "unique_moving_pct_error": 52.9,
+        "unique_abs_error": 21,
+        "unique_pct_error": 123.5,
+        "frame_count_mae": 0.583,
+        "pred_unique_by_class": {
+          "car": 36,
+          "bus": 2
+        },
+        "gt_unique_by_class": {
+          "car": 15,
+          "bus": 1,
+          "truck": 1
+        },
+        "end_to_end_fps": 40.4,
+        "avg_inference_ms": 14.23
+      },
+      {
+        "model": "COCO YOLOv8n (baseline)",
+        "video": "detrac_MVI_39501_cloudy.mp4",
+        "weather": "cloudy",
+        "frames": 540,
+        "gt_unique_vehicles": 28,
+        "pred_unique_vehicles": 52,
+        "pred_unique_moving": 33,
+        "unique_moving_abs_error": 5,
+        "unique_moving_pct_error": 17.9,
+        "unique_abs_error": 24,
+        "unique_pct_error": 85.7,
+        "frame_count_mae": 3.254,
+        "pred_unique_by_class": {
+          "bus": 12,
+          "car": 39,
+          "truck": 1
+        },
+        "gt_unique_by_class": {
+          "bus": 5,
+          "car": 23
+        },
+        "end_to_end_fps": 41.6,
+        "avg_inference_ms": 14.06
+      },
+      {
+        "model": "COCO YOLOv8n (baseline)",
+        "video": "detrac_MVI_40774_night.mp4",
+        "weather": "night",
+        "frames": 950,
+        "gt_unique_vehicles": 17,
+        "pred_unique_vehicles": 32,
+        "pred_unique_moving": 19,
+        "unique_moving_abs_error": 2,
+        "unique_moving_pct_error": 11.8,
+        "unique_abs_error": 15,
+        "unique_pct_error": 88.2,
+        "frame_count_mae": 0.513,
+        "pred_unique_by_class": {
+          "car": 20,
+          "motorcycle": 5,
+          "truck": 3,
+          "bus": 4
+        },
+        "gt_unique_by_class": {
+          "car": 15,
+          "bus": 1,
+          "truck": 1
+        },
+        "end_to_end_fps": 42.5,
+        "avg_inference_ms": 13.98
+      }
+    ],
+    "training": {
+      "epochs_requested": 30,
+      "epochs_completed": 30,
+      "best_epoch": 29,
+      "hardware": "NVIDIA GeForce RTX 3060 Laptop GPU"
+    }
+  }
+}

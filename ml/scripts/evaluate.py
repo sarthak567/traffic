@@ -98,6 +98,7 @@ def counting_benchmark(weights: Path, label: str, coco: bool) -> list[dict]:
         frame_i = 0
         track_frames: dict[int, int] = {}
         track_cls: dict[int, dict] = {}
+        track_pts: dict[int, list[tuple[float, float]]] = {}
         abs_err = 0.0
         n_frames = 0
         t0 = time.time()
@@ -124,6 +125,7 @@ def counting_benchmark(weights: Path, label: str, coco: bool) -> list[dict]:
                         track_frames[tid] = track_frames.get(tid, 0) + 1
                         track_cls.setdefault(tid, {}).setdefault(to_ours.get(c, "car"), 0)
                         track_cls[tid][to_ours.get(c, "car")] += 1
+                        track_pts.setdefault(tid, []).append((cx, cy))
             gt_boxes = seq_meta["frames"].get(frame_i, [])
             gt_in_frame = sum(1 for t in gt_boxes
                               if not in_boxes(t["box"][0] + t["box"][2] / 2, t["box"][1] + t["box"][3] / 2, ign))
@@ -132,6 +134,15 @@ def counting_benchmark(weights: Path, label: str, coco: bool) -> list[dict]:
         cap.release()
         el = time.time() - t0
         confirmed = [t for t, n in track_frames.items() if n >= 3]   # ignore 1-2 frame flickers
+        width, height = gt.get("width") or 960, gt.get("height") or 540
+        diag = float((width ** 2 + height ** 2) ** 0.5)
+
+        def travel(tid: int) -> float:
+            pts = track_pts[tid]
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            return float(((max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2) ** 0.5)
+
+        moving = [t for t in confirmed if travel(t) >= 0.03 * diag]   # mirrors MOVED_FRACTION in the analyzer
         by_cls: dict[str, int] = {}
         for t in confirmed:
             c = max(track_cls[t].items(), key=lambda kv: kv[1])[0]
@@ -141,20 +152,23 @@ def counting_benchmark(weights: Path, label: str, coco: bool) -> list[dict]:
         out.append({
             "model": label, "video": vid_name, "weather": gt["weather"], "frames": n_frames,
             "gt_unique_vehicles": gt_u, "pred_unique_vehicles": pred_u,
+            "pred_unique_moving": len(moving),
+            "unique_moving_abs_error": abs(len(moving) - gt_u),
+            "unique_moving_pct_error": round(100 * abs(len(moving) - gt_u) / max(gt_u, 1), 1),
             "unique_abs_error": abs(pred_u - gt_u), "unique_pct_error": round(100 * abs(pred_u - gt_u) / max(gt_u, 1), 1),
             "frame_count_mae": round(abs_err / max(n_frames, 1), 3),
             "pred_unique_by_class": by_cls, "gt_unique_by_class": gt.get("gt_unique_by_class", {}),
             "end_to_end_fps": round(n_frames / el, 1), "avg_inference_ms": round(inf_ms / max(n_frames, 1), 2),
         })
-        print(f"[count] {label} {vid_name}: GT {gt_u} vs pred {pred_u}, frame MAE {out[-1]['frame_count_mae']}, "
-              f"{out[-1]['end_to_end_fps']} fps")
+        print(f"[count] {label} {vid_name}: GT {gt_u} vs pred {pred_u} (moving {len(moving)}), "
+              f"frame MAE {out[-1]['frame_count_mae']}, {out[-1]['end_to_end_fps']} fps")
     return out
 
 
 # Only the plots that explain the result; ultralytics also writes many batch previews.
-KEEP_PLOTS = {"results.png", "labels.jpg", "confusion_matrix.png", "confusion_matrix_normalized.png"}
-KEEP_PREFIXES = ("val_batch0_", "val_batch1_", "val_batch2_",
-                 "train_batch0", "train_batch1", "train_batch2")
+KEEP_PLOTS = {"results.png", "labels.jpg", "confusion_matrix.png", "confusion_matrix_normalized.png",
+              "train_batch0.jpg", "train_batch1.jpg", "train_batch2.jpg"}
+KEEP_PREFIXES = ("val_batch0_", "val_batch1_", "val_batch2_")
 
 
 def keep_plot(name: str) -> bool:
@@ -246,6 +260,8 @@ def main():
                 return line.split(":", 1)[1].strip()
         return default
 
+    det = {"val": det_metrics(m_val, model.names), "test": det_metrics(m_test, model.names)}
+    infer_ms = (det["test"]["speed_ms"] or {}).get("inference")
     card = {
         "trained": True,
         "model_name": "traffic_yolov8n",
@@ -278,7 +294,12 @@ def main():
             "hardware": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU",
             "history": hist,
         },
-        "metrics": {"val": det_metrics(m_val, model.names), "test": det_metrics(m_test, model.names)},
+        "metrics": det,
+        "speed": {
+            "inference_ms": infer_ms,
+            "fps": round(1000 / infer_ms, 1) if infer_ms else None,
+            "measured_on": "test split, imgsz 640, batch 16 (GPU)",
+        },
         "baseline_coco_yolov8n": {"test": det_metrics(m_base, base.names, keep)},
         "counting_benchmark": counting,
         "notes": [

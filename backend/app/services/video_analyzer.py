@@ -33,6 +33,8 @@ MIN_TRACK_FRAMES = 3  # tracks seen in fewer processed frames are flicker, not v
 STOP_SECONDS = 10.0  # stopped-vehicle alert: stationary this long...
 STOP_MOVE_FRACTION = 0.015  # ...moving less than this fraction of the frame diagonal
 STOP_END_MARGIN_S = 2.0  # ...and detected at least this long before the video ends
+MOVED_FRACTION = 0.03  # a track that covered this much of the frame drove through the scene;
+                       # parked cars and false positives on fixed objects stay well below it
 
 # BGR colours.
 CLASS_COLORS = {"car": (240, 176, 0), "motorcycle": (0, 200, 255), "bus": (80, 220, 60), "truck": (60, 60, 240)}
@@ -367,6 +369,9 @@ def analyze_video(
 
     valid = {tid for tid, tr in tracks.items() if tr.frames >= MIN_TRACK_FRAMES}
     cls_of = {tid: tracks[tid].votes.most_common(1)[0][0] for tid in valid}  # majority vote
+    travel = {tid: track_displacement(tracks[tid].positions) for tid in valid}
+    moving_threshold = MOVED_FRACTION * math.hypot(width, height)
+    moving = {tid for tid in valid if travel[tid] >= moving_threshold}
     measurements = _measurements(params, intervals, zone_px, valid, cls_of)
     alerts = _alerts(params, measurements, zone_px, tracks, valid, cls_of, width, height, duration_s)
 
@@ -377,6 +382,8 @@ def analyze_video(
     occupancies = [m["overall_occupancy"] for m in measurements if m["overall_occupancy"] is not None]
     summary = {
         "total_unique_vehicles": len(valid),
+        "moving_vehicles": len(moving),
+        "stationary_vehicles": len(valid) - len(moving),
         "by_class": by_class,
         "by_direction": {d: sum(1 for tid in valid if d in tracks[tid].zones) for d in DIRECTIONS},
         "line_crossings": sum(1 for tid in valid if tracks[tid].crossed),
@@ -503,12 +510,27 @@ def _alerts(params: AnalysisParams, measurements: list[dict[str, Any]], zone_px:
         start_index, t_alert = found
         if t_alert > duration_s - STOP_END_MARGIN_S:
             continue
+        if track_displacement(pos[:start_index + 1]) < threshold:
+            continue  # parked from the start: a vehicle standing still, not an incident
         zone = pos[start_index][3]
         where = f"on the {zone} approach" if zone else "in view"
         add(t_alert, "stopped_vehicle", "info",
             f"Vehicle #{tid} ({cls_of[tid]}) has not moved for {STOP_SECONDS:.0f} s {where}", zone, tid)
     alerts.sort(key=lambda a: (a["offset_seconds"], a["alert_type"]))
     return alerts
+
+
+def track_displacement(positions: list[tuple[float, float, float, str | None]]) -> float:
+    """Diagonal of the bounding box of the track's bottom-centre points, in pixels.
+
+    A parked car or a false positive on a fixed object stays near zero; a vehicle
+    driving through the scene covers a large part of the frame.
+    """
+    if len(positions) < 2:
+        return 0.0
+    xs = [p[1] for p in positions]
+    ys = [p[2] for p in positions]
+    return math.hypot(max(xs) - min(xs), max(ys) - min(ys))
 
 
 def _stationary_since(positions: list[tuple[float, float, float, str | None]], threshold: float

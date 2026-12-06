@@ -86,7 +86,7 @@ Per interval (video time `[k*I, (k+1)*I)`) produce one **measurement**:
 Alerts (table traffic_alerts):
 - `high_density`: a direction is `high` in an interval (one alert per direction per interval, severity warning).
 - `congestion`: a direction is `high` for ≥ 2 consecutive intervals (severity critical, once per run of intervals).
-- `stopped_vehicle`: a track whose bottom-centre moves < 1.5% of the frame diagonal over ≥ 10 s of video time while visible ≥ 10 s, and at least 2 s from the video end (severity info). One per track.
+- `stopped_vehicle`: a track whose bottom-centre moves < 1.5% of the frame diagonal over ≥ 10 s of video time while visible ≥ 10 s, that has already travelled at least 1.5% of the frame diagonal before stopping (a car parked from the first frame is not an incident), and at least 2 s from the video end (severity info). One per track.
 
 Outputs saved to storage and referenced in the session row:
 - original video (as uploaded) `videos/<session_id>/<original name>` plus a browser-playable H.264 copy if the upload is not H.264 mp4 (`video_url` points to the playable one)
@@ -94,7 +94,7 @@ Outputs saved to storage and referenced in the session row:
 - thumbnail `thumbs/<session_id>.jpg`
 - records CSV `csv/<session_id>.csv` in the scenario CSV format of §5 (so it can be re-uploaded as a scenario).
 
-Session `summary` JSON: `{total_unique_vehicles, by_class:{...}, by_direction:{...unique per dir}, line_crossings, peak_interval:{timestamp,total}, avg_occupancy, frames_processed, processing_seconds, processing_fps, avg_inference_ms, video_fps, duration_s, width, height, model_name, device, alerts_count}`.
+Session `summary` JSON: `{total_unique_vehicles, moving_vehicles, stationary_vehicles, by_class:{...}, by_direction:{...unique per dir}, line_crossings, peak_interval:{timestamp,total}, avg_occupancy, frames_processed, processing_seconds, processing_fps, avg_inference_ms, video_fps, duration_s, width, height, model_name, device, alerts_count}`. `moving_vehicles` counts the tracks whose bottom-centre travelled at least 3% of the frame diagonal over their lifetime (a parked car or a false positive on a fixed object stays below it); `stationary_vehicles` is the rest, so `total_unique_vehicles = moving + stationary`.
 Progress: update `progress` (0–100) at least every ~2% and `status` (`queued` → `processing` → `completed` | `failed` with `error`).
 
 ## 4. Database (SQLAlchemy 2.x ORM, works on SQLite and PostgreSQL; `database/schema.sql` = same DDL for Postgres/Supabase)

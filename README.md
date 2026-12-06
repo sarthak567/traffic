@@ -50,9 +50,10 @@ the four classes `car`, `motorcycle`, `bus`, `truck`.
 
 - Original video next to the annotated one (boxes with track ID, class and confidence, N/S/E/W
   zones, counting line and live counts).
-- KPIs: unique vehicles, line crossings, peak interval, alerts, processing speed, average
-  inference time, video duration and frames processed; class-distribution chart; per-direction
-  counts over time; density/occupancy chart.
+- KPIs: unique vehicles (split into moving and static by how far each track travelled), line
+  crossings, peak interval, alerts, processing speed, average inference time, video duration and
+  frames processed; class-distribution chart; per-direction counts over time; density/occupancy
+  chart.
 - Alerts list and the full records table; buttons to download the CSV, run signal control on
   the session, or open the 3D simulation.
 
@@ -501,6 +502,12 @@ node frontend/src/simulation/engine.selftest.mjs
 # Frontend production build (fails on unresolved imports / bundling errors)
 cd frontend
 npm run build
+
+# Regenerate the measured benchmark tables + docs/benchmarks.json
+.venv\Scripts\python.exe ml\scripts\benchmarks.py
+
+# Re-evaluate a trained run and rewrite models/model_card.json + plots
+.venv\Scripts\python.exe ml\scripts\evaluate.py --run traffic_yolov8n_stage3
 ```
 
 The scenario parser/generator and the controller are pure modules, so they can be exercised
@@ -518,7 +525,7 @@ No accuracy, throughput or benchmark figure is claimed in this README: the measu
 
 | Quantity | Where it comes from | Caveat |
 |---|---|---|
-| Vehicle detections, tracks, counts, occupancy, class counts, line crossings | **Measured** from the uploaded video: YOLOv8n detections + ByteTrack IDs, zone polygons, per-interval aggregation. | Accuracy is the detector's, not ground truth; partial visibility, occlusion and camera angle all affect counts. Occupancy is a box-area/zone-area proxy, not a loop detector. |
+| Vehicle detections, tracks, counts, occupancy, class counts, line crossings | **Measured** from the uploaded video: YOLOv8n detections + ByteTrack IDs, zone polygons, per-interval aggregation. | Accuracy is the detector's, not ground truth; partial visibility, occlusion and camera angle all affect counts. Occupancy is a box-area/zone-area proxy, not a loop detector. Parked vehicles are detected and counted too; the session summary splits moving vs static tracks and `docs/BENCHMARKS.md` shows the effect on the counting benchmark. |
 | Alerts (`high_density`, `congestion`, `stopped_vehicle`) | **Rule-based** on those measurements. | Thresholds are fixed in `levels.py` / `video_analyzer.py`, not learned. |
 | Detection and counting accuracy, speed, hardware | **Measured** on held-out data by `evaluate.py`. | Only as good as the split and the labels; motorcycle data comes from COCO stills, not CCTV. |
 | Scenario CSVs (`sample_data/scenarios`, presets) | **Synthetic**, generated deterministically from a seed. | They describe plausible demand; they are not recordings of a real junction. |
@@ -535,5 +542,9 @@ No accuracy, throughput or benchmark figure is claimed in this README: the measu
   format, density thresholds, controller algorithm, REST API, measurement shape, frontend pages,
   3D simulation.
 - `docs/ARCHITECTURE.md` — system, pipeline and ER diagrams plus the controller's safety rules.
+- `docs/BENCHMARKS.md` — every measured number (model, counting, controller, simulation) with its
+  methodology and caveats; `docs/benchmarks.json` is the machine-readable version produced by
+  `ml/scripts/benchmarks.py`.
+- `docs/DEPLOYMENT.md` — Vercel + Render + Supabase setup, environment variables and limits.
 - `database/schema.sql` — PostgreSQL/Supabase DDL equivalent of the ORM models.
 - `sample_data/scenarios/README.md` — the generated scenarios and how to upload them.

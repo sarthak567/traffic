@@ -295,7 +295,16 @@ export default function SessionPage() {
       {done && (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            <Kpi label="Unique vehicles" icon={Car} value={fmtAuto(summary.total_unique_vehicles)} hint="Distinct track IDs" />
+            <Kpi
+              label="Unique vehicles"
+              icon={Car}
+              value={fmtAuto(summary.total_unique_vehicles)}
+              hint={
+                summary.moving_vehicles != null
+                  ? `${fmtAuto(summary.moving_vehicles)} moving · ${fmtAuto(summary.stationary_vehicles)} static`
+                  : 'Distinct track IDs'
+              }
+            />
             <Kpi label="Line crossings" icon={ScanLine} value={fmtAuto(summary.line_crossings)} hint="Crossed the virtual counting line" />
             <Kpi
               label="Peak interval"
@@ -329,6 +338,12 @@ export default function SessionPage() {
                   ['Model', summary.model_name || session.model_name],
                   ['Resolution', summary.width ? `${summary.width} × ${summary.height}` : undefined],
                   ['Interval', session.interval_seconds ? `${session.interval_seconds} s` : undefined],
+                  [
+                    'Moving / static',
+                    summary.moving_vehicles != null
+                      ? `${fmtAuto(summary.moving_vehicles)} / ${fmtAuto(summary.stationary_vehicles)}`
+                      : undefined,
+                  ],
                   ['Processed', fmtDateTime(session.end_time || session.start_time)],
                 ]}
               />
