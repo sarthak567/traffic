@@ -2,7 +2,8 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import ErrorBoundary from './components/ErrorBoundary'
-import { Loading } from './components/ui'
+import { ToastProvider } from './components/Toast'
+import { PageSkeleton } from './components/ui'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const MonitorPage = lazy(() => import('./pages/MonitorPage'))
@@ -20,7 +21,7 @@ function Page({ children }) {
   const { pathname } = useLocation()
   return (
     <ErrorBoundary resetKey={pathname}>
-      <Suspense fallback={<Loading label="Loading page…" />}>{children}</Suspense>
+      <Suspense fallback={<PageSkeleton label="Loading page…" />}>{children}</Suspense>
     </ErrorBoundary>
   )
 }
@@ -28,21 +29,23 @@ function Page({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<Layout />}>
-          <Route index element={<Page><DashboardPage /></Page>} />
-          <Route path="monitor" element={<Page><MonitorPage /></Page>} />
-          <Route path="sessions/:id" element={<Page><SessionPage /></Page>} />
-          <Route path="history" element={<Page><HistoryPage /></Page>} />
-          <Route path="scenarios" element={<Page><ScenariosPage /></Page>} />
-          <Route path="signal" element={<Page><SignalPage /></Page>} />
-          <Route path="signal-history" element={<Page><SignalHistoryPage /></Page>} />
-          <Route path="simulation" element={<Page><SimulationPage /></Page>} />
-          <Route path="simulation/:runId" element={<Page><SimulationPage /></Page>} />
-          <Route path="model" element={<Page><ModelPage /></Page>} />
-          <Route path="*" element={<Page><NotFoundPage /></Page>} />
-        </Route>
-      </Routes>
+      <ToastProvider>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Page><DashboardPage /></Page>} />
+            <Route path="monitor" element={<Page><MonitorPage /></Page>} />
+            <Route path="sessions/:id" element={<Page><SessionPage /></Page>} />
+            <Route path="history" element={<Page><HistoryPage /></Page>} />
+            <Route path="scenarios" element={<Page><ScenariosPage /></Page>} />
+            <Route path="signal" element={<Page><SignalPage /></Page>} />
+            <Route path="signal-history" element={<Page><SignalHistoryPage /></Page>} />
+            <Route path="simulation" element={<Page><SimulationPage /></Page>} />
+            <Route path="simulation/:runId" element={<Page><SimulationPage /></Page>} />
+            <Route path="model" element={<Page><ModelPage /></Page>} />
+            <Route path="*" element={<Page><NotFoundPage /></Page>} />
+          </Route>
+        </Routes>
+      </ToastProvider>
     </BrowserRouter>
   )
 }

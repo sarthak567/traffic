@@ -36,11 +36,11 @@ export function DirectionCountsChart({ records, directions = DIRECTIONS, height 
   return (
     <div>
       <LegendChips items={items} hidden={hidden} onToggle={(k) => setHidden((h) => ({ ...h, [k]: !h[k] }))} className="mb-3" />
-      <ChartFrame height={height}>
-        <LineChart data={rows} margin={{ top: 6, right: 12, bottom: 0, left: -12 }}>
+      <ChartFrame height={height} label="Vehicle counts per approach over time">
+        <LineChart data={rows} margin={{ top: 6, right: 14, bottom: 0, left: -10 }}>
           <CartesianGrid {...gridProps} />
           <XAxis {...xTimeProps} />
-          <YAxis {...axisProps} allowDecimals={false} />
+          <YAxis {...axisProps} allowDecimals={false} width={52} />
           <Tooltip content={<ChartTooltip unit="veh" />} cursor={cursorProps} />
           {items.map((it) => (
             <Line
@@ -72,11 +72,11 @@ export function OccupancyChart({ records, directions = DIRECTIONS, height = 240 
     return <div className="py-8 text-center text-[0.88rem] text-muted">No occupancy data in these records.</div>
   }
   return (
-    <ChartFrame height={height}>
-      <LineChart data={rows} margin={{ top: 6, right: 12, bottom: 0, left: -12 }}>
+    <ChartFrame height={height} label="Occupancy per approach over time">
+      <LineChart data={rows} margin={{ top: 6, right: 14, bottom: 0, left: -10 }}>
         <CartesianGrid {...gridProps} />
         <XAxis {...xTimeProps} />
-        <YAxis {...axisProps} unit="%" domain={[0, 'auto']} />
+        <YAxis {...axisProps} unit="%" domain={[0, 'auto']} width={48} />
         <Tooltip content={<ChartTooltip formatter={(v) => `${fmtAuto(v)}%`} />} cursor={cursorProps} />
         {dirs.map((d) => (
           <Line
@@ -169,7 +169,7 @@ export function ClassDistributionChart({ byClass = {}, height = 200 }) {
     return <div className="py-8 text-center text-[0.88rem] text-muted">No vehicles classified yet.</div>
   }
   return (
-    <ChartFrame height={height}>
+    <ChartFrame height={height} label="Vehicles by class">
       <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 56, bottom: 0, left: 8 }}>
         <CartesianGrid {...gridProps} horizontal={false} vertical />
         <XAxis type="number" {...axisProps} allowDecimals={false} />

@@ -16,7 +16,7 @@ import {
 } from 'recharts'
 import { Box, ChartGantt, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, SkipBack, SkipForward } from 'lucide-react'
 import { getSignalDefaults, getSignalRun, listScenarios, listSessions, runSignalControl } from '../lib/api'
-import { useApi, useInterval } from '../lib/hooks'
+import { useApi, useDocumentTitle, useInterval } from '../lib/hooks'
 import { DIRECTIONS, DIRECTION_COLORS, DIRECTION_LABELS, UI } from '../lib/theme'
 import { fmtAuto, fmtDateTime, fmtPct, fmtTime, humanize, toDate } from '../lib/format'
 import { downsample, normalizeRun } from '../lib/data'
@@ -26,6 +26,7 @@ import IntersectionView from '../components/IntersectionView'
 import SignalGantt from '../components/SignalGantt'
 import { MetricsComparison, RunStats, SafetyChecks } from '../components/SignalMetrics'
 import SourcePicker, { usableScenarios, usableSessions } from '../components/SourcePicker'
+import { useToast } from '../components/Toast'
 import { TrafficLightIcon } from '../components/icons'
 import {
   Button,
@@ -34,10 +35,11 @@ import {
   ErrorNotice,
   Field,
   Input,
-  Loading,
   PageHeader,
   Panel,
   Segmented,
+  Skeleton,
+  SkeletonRows,
   Td,
   Th,
 } from '../components/ui'
@@ -229,7 +231,7 @@ function TimelineChart({ timeline, decisions, t0, currentT }) {
       {!hasTimeline && metric !== 'priorities' ? (
         <p className="py-8 text-center text-[0.88rem] text-muted">This run has no per-second timeline.</p>
       ) : (
-        <ChartFrame height={280}>
+        <ChartFrame height={280} label="Per-approach state over time">
           <LineChart data={rows} margin={{ top: 6, right: 12, bottom: 0, left: -12 }}>
             <CartesianGrid {...gridProps} />
             <XAxis {...axisProps} dataKey="t" type="number" domain={['dataMin', 'dataMax']} tickFormatter={label} minTickGap={36} />
@@ -462,8 +464,10 @@ export function SignalResults({ result, compact = false }) {
 // Page
 // ---------------------------------------------------------------------------
 export default function SignalPage() {
+  useDocumentTitle('Adaptive signal control')
   const [params, setParams] = useSearchParams()
   const runParam = params.get('run')
+  const toast = useToast()
 
   const sessionsState = useApi(() => listSessions(), [])
   const scenariosState = useApi(() => listScenarios(), [])
@@ -532,6 +536,10 @@ export default function SignalPage() {
       )
       setResult(res)
       if (res.runId) setParams({ run: res.runId }, { replace: true })
+      toast.success(
+        `${fmtAuto(res.decisions?.length ?? 0)} decisions saved${res.runId ? ` as run ${res.runId}` : ''}. Results are below.`,
+        { title: 'Signal run saved' },
+      )
     } catch (err) {
       setRunError(err)
     } finally {
@@ -559,7 +567,7 @@ export default function SignalPage() {
         <div className="grid xl:grid-cols-12">
           <div className="space-y-5 border-line p-5 xl:col-span-4 xl:border-r">
             {listsLoading ? (
-              <Loading />
+              <SkeletonRows rows={2} avatar={false} />
             ) : sessionsState.error && scenariosState.error ? (
               <ErrorNotice error={scenariosState.error} onRetry={() => { sessionsState.reload(); scenariosState.reload() }} />
             ) : (
@@ -649,7 +657,13 @@ export default function SignalPage() {
         </div>
       </Panel>
 
-      {savedRun.loading && !result && <Loading label="Loading saved run…" />}
+      {savedRun.loading && !result && (
+        <div className="panel space-y-3 px-5 py-4" role="status" aria-live="polite">
+          <span className="sr-only">Loading saved run…</span>
+          <Skeleton className="h-5 w-56" />
+          <Skeleton className="h-3 w-80 max-w-full" />
+        </div>
+      )}
       {savedRun.error && !result && (
         <ErrorNotice
           error={savedRun.error.status === 404 ? `Run ${runParam} was not found. It may have been deleted.` : savedRun.error}

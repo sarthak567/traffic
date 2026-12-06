@@ -3,14 +3,15 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { Box, ChartGantt, Cctv, FileSpreadsheet, RefreshCw, Trash2 } from 'lucide-react'
 import { deleteSignalRun, getSignalRun, listSignalRuns } from '../lib/api'
-import { useApi } from '../lib/hooks'
+import { useApi, useDocumentTitle } from '../lib/hooks'
 import { fmtAuto, fmtDateTime, fmtRelative, fmtSignedPct, fmtTime, humanize } from '../lib/format'
 import { normalizeRun } from '../lib/data'
 import DecisionsTable from '../components/DecisionsTable'
 import SignalGantt from '../components/SignalGantt'
 import { MetricsComparison, RunStats, SafetyChecks } from '../components/SignalMetrics'
+import { useToast } from '../components/Toast'
 import { TrafficLightIcon } from '../components/icons'
-import { Button, EmptyState, ErrorNotice, KeyValues, Loading, PageHeader, Panel } from '../components/ui'
+import { Button, EmptyState, ErrorNotice, KeyValues, PageHeader, Panel, Skeleton, SkeletonRows } from '../components/ui'
 
 function RunListItem({ r, active, onClick }) {
   const m = r.metrics || {}
@@ -50,6 +51,7 @@ function RunListItem({ r, active, onClick }) {
 
 function RunDetail({ runId, onDeleted }) {
   const navigate = useNavigate()
+  const toast = useToast()
   const state = useApi(() => getSignalRun(runId), [runId])
   const result = useMemo(() => normalizeRun(state.data), [state.data])
 
@@ -57,13 +59,38 @@ function RunDetail({ runId, onDeleted }) {
     if (!window.confirm(`Delete signal run ${runId} with all its decisions and history?`)) return
     try {
       await deleteSignalRun(runId)
+      toast.success(`Run ${runId} deleted with its decisions and signal history.`)
       onDeleted()
     } catch (err) {
-      window.alert(err.message)
+      toast.error(err.message || 'The run could not be deleted.', { title: 'Delete failed' })
     }
   }
 
-  if (state.loading) return <Loading label="Loading run…" />
+  if (state.loading) {
+    return (
+      <div className="space-y-6" role="status" aria-live="polite">
+        <span className="sr-only">Loading run…</span>
+        <div className="panel space-y-3 px-5 py-4">
+          <Skeleton className="h-5 w-64" />
+          <Skeleton className="h-3 w-96 max-w-full" />
+        </div>
+        <div className="grid gap-6 xl:grid-cols-12">
+          <div className="panel xl:col-span-7">
+            <div className="space-y-3 p-5">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          </div>
+          <div className="panel xl:col-span-5">
+            <div className="space-y-3 p-5">
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
   if (state.error)
     return (
       <ErrorNotice
@@ -71,7 +98,15 @@ function RunDetail({ runId, onDeleted }) {
         onRetry={state.error.status === 404 ? undefined : state.reload}
       />
     )
-  if (!result) return null
+  if (!result) {
+    return (
+      <Panel>
+        <EmptyState icon={ChartGantt} title="Nothing stored in this run" action={<Button variant="secondary" to="/signal">Run signal control</Button>}>
+          The run exists but has no decisions or timeline to display. Run the controller again on its source.
+        </EmptyState>
+      </Panel>
+    )
+  }
   const run = result.run || {}
   const cfg = result.config || {}
 
@@ -131,6 +166,7 @@ function RunDetail({ runId, onDeleted }) {
 }
 
 export default function SignalHistoryPage() {
+  useDocumentTitle('Signal history')
   const [params, setParams] = useSearchParams()
   const runsState = useApi(() => listSignalRuns(), [])
   const runs = runsState.data || []
@@ -156,7 +192,7 @@ export default function SignalHistoryPage() {
           bodyClassName="p-2"
         >
           {runsState.loading && !runsState.data ? (
-            <Loading />
+            <SkeletonRows rows={4} />
           ) : runsState.error ? (
             <div className="p-2">
               <ErrorNotice error={runsState.error} onRetry={runsState.reload} />

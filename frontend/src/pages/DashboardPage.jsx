@@ -11,7 +11,7 @@ import {
   Upload,
 } from 'lucide-react'
 import { getDashboard } from '../lib/api'
-import { useApi } from '../lib/hooks'
+import { useApi, useDocumentTitle } from '../lib/hooks'
 import { fmtAuto, fmtRelative, fmtSignedPct, fmtTime, humanize } from '../lib/format'
 import { directionLabel, DIRECTION_COLORS } from '../lib/theme'
 import { asList } from '../lib/api'
@@ -20,7 +20,7 @@ import { TrafficLightIcon } from '../components/icons'
 import PipelineDiagram from '../components/PipelineDiagram'
 import SessionList from '../components/SessionList'
 import { ClassDistributionChart } from '../components/TrafficCharts'
-import { Button, EmptyState, ErrorNotice, Kpi, Loading, PageHeader, Panel, SeverityBadge } from '../components/ui'
+import { Button, EmptyState, ErrorNotice, Kpi, PageHeader, Panel, SeverityBadge, Skeleton, SkeletonRows } from '../components/ui'
 
 function QuickAction({ to, icon: Icon, title, text }) {
   return (
@@ -75,8 +75,12 @@ function RunRow({ r }) {
 }
 
 export default function DashboardPage() {
+  useDocumentTitle('Dashboard')
   const { data, error, loading, reload } = useApi(() => getDashboard(), [])
   const { health } = useHealth()
+  const loadingInitial = loading && !data
+  // Keep "—" instead of "0" when the request failed, so a failure never looks like real data.
+  const num = (v) => (data ? fmtAuto(v ?? 0) : '—')
   const counts = data?.counts || {}
   const sessions = asList(data?.recent_sessions)
   const runs = asList(data?.recent_runs)
@@ -118,18 +122,20 @@ export default function DashboardPage() {
         <Kpi
           label="Video sessions"
           icon={Cctv}
-          value={loading && !data ? '…' : fmtAuto(counts.sessions ?? 0)}
+          value={num(counts.sessions)}
+          loading={loadingInitial}
           hint={data ? `${fmtAuto(counts.completed_sessions ?? 0)} completed` : ' '}
         />
-        <Kpi label="Vehicles counted" icon={Car} value={loading && !data ? '…' : fmtAuto(data?.vehicles_total ?? 0)} hint="Unique tracked IDs" />
-        <Kpi label="Measurements" icon={Database} value={loading && !data ? '…' : fmtAuto(counts.measurements ?? 0)} hint="Time-series records" />
-        <Kpi label="Scenarios" icon={FileSpreadsheet} value={loading && !data ? '…' : fmtAuto(counts.scenarios ?? 0)} hint="Uploaded, generated, combined" />
-        <Kpi label="Signal runs" icon={ListOrdered} value={loading && !data ? '…' : fmtAuto(counts.signal_runs ?? 0)} hint="Saved controller executions" />
+        <Kpi label="Vehicles counted" icon={Car} value={num(data?.vehicles_total)} hint="Unique tracked IDs" loading={loadingInitial} />
+        <Kpi label="Measurements" icon={Database} value={num(counts.measurements)} hint="Time-series records" loading={loadingInitial} />
+        <Kpi label="Scenarios" icon={FileSpreadsheet} value={num(counts.scenarios)} hint="Uploaded, generated, combined" loading={loadingInitial} />
+        <Kpi label="Signal runs" icon={ListOrdered} value={num(counts.signal_runs)} hint="Saved controller executions" loading={loadingInitial} />
         <Kpi
           label="Alerts"
           icon={AlertTriangle}
-          value={loading && !data ? '…' : fmtAuto(counts.alerts ?? 0)}
+          value={num(counts.alerts)}
           hint="Density, congestion, stopped"
+          loading={loadingInitial}
           color={(counts.alerts ?? 0) > 0 ? '#eab308' : undefined}
         />
       </div>
@@ -149,8 +155,8 @@ export default function DashboardPage() {
           }
           bodyClassName="px-3 py-2"
         >
-          {loading && !data ? (
-            <Loading />
+          {loadingInitial ? (
+            <SkeletonRows rows={3} className="px-1" />
           ) : sessions.length ? (
             <SessionList sessions={sessions} />
           ) : (
@@ -184,7 +190,7 @@ export default function DashboardPage() {
             </div>
           </Panel>
           <Panel title="Vehicles by class" subtitle="All analysed video sessions">
-            {loading && !data ? <Loading /> : <ClassDistributionChart byClass={classTotals} height={180} />}
+            {loadingInitial ? <Skeleton className="h-[180px] w-full" /> : <ClassDistributionChart byClass={classTotals} height={180} />}
           </Panel>
         </div>
       </div>
@@ -200,8 +206,8 @@ export default function DashboardPage() {
           }
           bodyClassName="px-5 py-1"
         >
-          {loading && !data ? (
-            <Loading />
+          {loadingInitial ? (
+            <SkeletonRows rows={3} className="px-1" />
           ) : runs.length ? (
             <ul className="divide-y divide-line">
               {runs.map((r) => (
@@ -224,8 +230,8 @@ export default function DashboardPage() {
         </Panel>
 
         <Panel className="xl:col-span-5" title="Recent alerts" bodyClassName="px-5 py-1">
-          {loading && !data ? (
-            <Loading />
+          {loadingInitial ? (
+            <SkeletonRows rows={3} avatar={false} className="px-1" />
           ) : alerts.length ? (
             <ul className="divide-y divide-line">
               {alerts.map((a, i) => (

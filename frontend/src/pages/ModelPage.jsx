@@ -2,12 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Bar, BarChart, CartesianGrid, Cell, Tooltip, XAxis, YAxis } from 'recharts'
 import { BrainCircuit, ChevronLeft, ChevronRight, Gauge, Hourglass, ImageOff, Images, Target, X } from 'lucide-react'
 import { apiUrl, getModel } from '../lib/api'
-import { useApi } from '../lib/hooks'
+import { useApi, useDocumentTitle } from '../lib/hooks'
 import { CLASS_COLORS, CLASS_LABELS } from '../lib/theme'
 import { fmtAuto, fmtDateTime, humanize } from '../lib/format'
 import { useHealth } from '../components/Layout'
 import { ChartFrame, ChartTooltip, axisProps, barCursor, gridProps } from '../components/charts'
-import { DataTable, EmptyState, ErrorNotice, KeyValues, Kpi, Loading, PageHeader, Panel, Td, Th } from '../components/ui'
+import { DataTable, EmptyState, ErrorNotice, KeyValues, Kpi, PageHeader, PageSkeleton, Panel, Td, Th } from '../components/ui'
 
 // ---------------------------------------------------------------------------
 // Value formatting helpers for an unknown-but-JSON model card
@@ -319,6 +319,7 @@ const CONSUMED = new Set([
 ])
 
 export default function ModelPage() {
+  useDocumentTitle('Model & dataset')
   const { data, error, loading, reload } = useApi(() => getModel(), [])
   const { health } = useHealth()
   const card = useMemo(() => (isPlainObject(data) ? data : {}), [data])
@@ -352,7 +353,7 @@ export default function ModelPage() {
       />
 
       {loading && !data ? (
-        <Loading label="Loading model card…" />
+        <PageSkeleton label="Loading model card…" />
       ) : error ? (
         <ErrorNotice error={error} onRetry={reload} title="Model information unavailable" />
       ) : trained === false ? (

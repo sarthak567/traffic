@@ -43,11 +43,11 @@ export default function MeasurementsTable({ records = [], pageSize = 50, maxHeig
                 <span style={{ color: DIRECTION_COLORS[d] }}>{DIRECTION_LABELS[d]}</span>
               </Th>
             ))}
-            <Th align="right">Total</Th>
+            <Th align="right">Total (veh)</Th>
             <Th>Density N S E W</Th>
             {hasOcc && <Th align="right">Occupancy</Th>}
             {hasCongestion && <Th>Status</Th>}
-            {hasCross && <Th align="right">Line crossings</Th>}
+            {hasCross && <Th align="right">Crossings</Th>}
             {hasClasses && <Th>Classes</Th>}
           </tr>
         </thead>

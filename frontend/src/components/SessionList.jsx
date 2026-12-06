@@ -77,14 +77,14 @@ export default function SessionList({ sessions = [], onDelete, onSelect, compact
               <button
                 type="button"
                 onClick={() => onSelect(s)}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 text-left hover:bg-slate-800/40"
+                className="focus-ring flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors duration-100 hover:bg-slate-800/40"
               >
                 {content}
               </button>
             ) : (
               <Link
                 to={`/sessions/${s.session_id}`}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-slate-800/40"
+                className="focus-ring flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2.5 transition-colors duration-100 hover:bg-slate-800/40"
               >
                 {content}
               </Link>
@@ -93,7 +93,7 @@ export default function SessionList({ sessions = [], onDelete, onSelect, compact
               <button
                 type="button"
                 onClick={() => onDelete(s)}
-                className="rounded-md p-1.5 text-faint opacity-60 transition hover:bg-red-500/10 hover:text-red-300 group-hover:opacity-100"
+                className="focus-ring rounded-md p-1.5 text-faint opacity-60 transition-[background-color,color,opacity] duration-100 hover:bg-red-500/10 hover:text-red-300 group-hover:opacity-100"
                 aria-label={`Delete session ${sessionName(s)}`}
                 title="Delete session"
               >

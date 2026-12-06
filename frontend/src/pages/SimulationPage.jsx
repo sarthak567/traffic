@@ -27,7 +27,7 @@ import {
   Tags,
   TriangleAlert,
 } from 'lucide-react'
-import { useAction, useApi } from '../lib/hooks'
+import { useAction, useApi, useDocumentTitle } from '../lib/hooks'
 import { fmtAuto, fmtDateTime, fmtRelative, fmtShortDateTime, fmtSignedPct, humanize } from '../lib/format'
 import { scenarioName, sessionName } from '../lib/data'
 import { usableScenarios, usableSessions } from '../components/SourcePicker'
@@ -570,6 +570,7 @@ function SavedRunsPanel({ runs, loading, error, onRetry, onOpen }) {
 }
 
 function LandingView() {
+  useDocumentTitle('3D simulation')
   const navigate = useNavigate()
   const runsState = useApi(() => simApi.listRuns(), [])
   const sessionsState = useApi(() => simApi.listSessions(), [])
@@ -645,6 +646,7 @@ function LandingView() {
 // ---------------------------------------------------------------------------
 
 function RunView({ runId }) {
+  useDocumentTitle('3D simulation')
   const navigate = useNavigate()
   const runState = useApi(() => simApi.getRun(runId), [runId])
   const runsState = useApi(() => simApi.listRuns(), [runId])

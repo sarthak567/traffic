@@ -27,13 +27,14 @@ import {
   runSignalControl,
   sessionCsvUrl,
 } from '../lib/api'
-import { useApi, useInterval } from '../lib/hooks'
+import { useApi, useDocumentTitle, useInterval } from '../lib/hooks'
 import { DIRECTIONS, DIRECTION_COLORS, directionLabel } from '../lib/theme'
 import { fmtAuto, fmtDateTime, fmtDuration, fmtPct, fmtTime, humanize } from '../lib/format'
 import { activeDirections, hasOccupancy, normalizeRecords, normalizeRun, sessionName } from '../lib/data'
 import { TrafficLightIcon } from '../components/icons'
 import MeasurementsTable from '../components/MeasurementsTable'
 import { MetricsComparison } from '../components/SignalMetrics'
+import { useToast } from '../components/Toast'
 import {
   ClassDistributionChart,
   DensityStrip,
@@ -48,11 +49,14 @@ import {
   ErrorNotice,
   KeyValues,
   Kpi,
-  Loading,
   PageHeader,
+  PageSkeleton,
   Panel,
   ProgressBar,
   SeverityBadge,
+  Skeleton,
+  SkeletonRows,
+  SkeletonTable,
   StatusBadge,
 } from '../components/ui'
 
@@ -96,8 +100,10 @@ function VideoCard({ title, src, videoRef, onEvent, note }) {
 export default function SessionPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const toast = useToast()
   const sessionState = useApi(() => getSession(id), [id])
   const session = sessionState.data
+  useDocumentTitle(session ? sessionName(session) : 'Session analytics')
   const done = session?.status === 'completed'
   const processing = session && (session.status === 'queued' || session.status === 'processing')
   useInterval(() => sessionState.reload({ silent: true }), processing ? 1500 : null)
@@ -130,6 +136,7 @@ export default function SessionPage() {
       const res = normalizeRun(await runSignalControl({ source_type: 'session', source_id: id }))
       setRunResult(res)
       runsState.reload({ silent: true })
+      if (res.runId) toast.success('Adaptive run saved with its decisions and signal history.', { title: 'Signal control finished' })
       if (thenGo === '3d' && res.runId) navigate(`/simulation/${res.runId}`)
       return res
     } catch (err) {
@@ -149,9 +156,10 @@ export default function SessionPage() {
     if (!window.confirm('Delete this session, its videos, records and alerts?')) return
     try {
       await deleteSession(id)
+      toast.success(`Session ${sessionName(session)} deleted.`)
       navigate('/monitor')
     } catch (err) {
-      window.alert(err.message)
+      toast.error(err.message || 'The session could not be deleted.', { title: 'Delete failed' })
     }
   }
 
@@ -181,7 +189,7 @@ export default function SessionPage() {
     setRunError(null)
   }, [id])
 
-  if (sessionState.loading && !session) return <Loading label="Loading session…" />
+  if (sessionState.loading && !session) return <PageSkeleton label="Loading session…" />
   if (sessionState.error && !session) {
     return (
       <div className="space-y-4">
@@ -195,7 +203,20 @@ export default function SessionPage() {
       </div>
     )
   }
-  if (!session) return null
+  if (!session) {
+    return (
+      <div className="space-y-4">
+        <Button variant="ghost" icon={ArrowLeft} to="/monitor">
+          Back to sessions
+        </Button>
+        <Panel>
+          <EmptyState icon={Film} title="Session unavailable" action={<Button variant="primary" to="/monitor">Analyse a video</Button>}>
+            This session has no data to show. It may still be starting; reload in a moment or pick another session.
+          </EmptyState>
+        </Panel>
+      </div>
+    )
+  }
 
   const summary = session.summary || {}
   const byClass = summary.by_class || {}
@@ -355,7 +376,7 @@ export default function SessionPage() {
             subtitle={`Unique vehicles in each zone per ${session.interval_seconds || ''} s interval. Select a legend chip to hide a line.`}
           >
             {measState.loading ? (
-              <Loading />
+              <Skeleton className="h-[300px] w-full" />
             ) : measState.error ? (
               <ErrorNotice error={measState.error} onRetry={measState.reload} />
             ) : records.length ? (
@@ -383,7 +404,7 @@ export default function SessionPage() {
           <div className="grid gap-6 xl:grid-cols-12">
             <Panel className="xl:col-span-4" title="Alerts" subtitle={`${alerts.length} raised`} bodyClassName="px-5 py-2">
               {alertState.loading ? (
-                <Loading />
+                <SkeletonRows rows={3} avatar={false} />
               ) : alertState.error ? (
                 <ErrorNotice error={alertState.error} onRetry={alertState.reload} />
               ) : alerts.length ? (
@@ -421,7 +442,13 @@ export default function SessionPage() {
                 </Button>
               }
             >
-              {measState.loading ? <Loading /> : <MeasurementsTable records={records} directions={dirs} pageSize={40} />}
+              {measState.loading ? (
+                <SkeletonTable rows={6} cols={6} />
+              ) : measState.error ? (
+                <ErrorNotice error={measState.error} onRetry={measState.reload} />
+              ) : (
+                <MeasurementsTable records={records} directions={dirs} pageSize={40} />
+              )}
             </Panel>
           </div>
 

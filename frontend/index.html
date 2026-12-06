@@ -3,9 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0a0f1a" />
-    <meta name="description" content="AI-powered traffic monitoring and adaptive signal control using a YOLOv8 CNN." />
+    <meta name="application-name" content="Traffic AI Control" />
+    <meta
+      name="description"
+      content="AI-powered traffic monitoring and adaptive signal control using a YOLOv8 CNN: detect and count vehicles in junction video, store time-series records and compare adaptive signal control with fixed-time plans."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Traffic AI Control" />
+    <meta property="og:title" content="Traffic AI · Monitoring & Adaptive Signal Control" />
+    <meta
+      property="og:description"
+      content="Vehicle detection and counting with a YOLOv8 CNN, time-series traffic records, and adaptive signal control with a 3D replay."
+    />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Traffic AI · Monitoring & Adaptive Signal Control" />
+    <meta
+      name="twitter:description"
+      content="Vehicle detection and counting with a YOLOv8 CNN, time-series traffic records, and adaptive signal control with a 3D replay."
+    />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,6 +35,11 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p style="margin: 2rem; color: #e7ecf3; font-family: system-ui, sans-serif">
+        Traffic AI Control needs JavaScript to load the monitoring dashboard, signal controller and 3D simulation.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

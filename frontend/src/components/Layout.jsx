@@ -78,7 +78,8 @@ function NavItem({ item, collapsed, onNavigate }) {
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
         clsx(
-          'group relative flex items-center rounded-lg text-[0.9rem] font-medium transition-colors',
+          'focus-ring group relative flex items-center rounded-lg text-[0.9rem] font-medium',
+          'transition-[background-color,color] duration-100',
           collapsed ? 'h-10 w-10 justify-center' : 'h-9.5 gap-3 px-3',
           isActive ? 'bg-slate-800/80 text-ink' : 'text-muted hover:bg-slate-800/40 hover:text-ink',
         )
@@ -89,8 +90,11 @@ function NavItem({ item, collapsed, onNavigate }) {
           {isActive && (
             <span
               aria-hidden
-              className={clsx('absolute h-1.5 w-1.5 rounded-full bg-go', collapsed ? 'left-0.5 top-1/2 -translate-y-1/2' : 'left-[-3px]')}
-              style={{ boxShadow: '0 0 8px #22c55e, 0 0 2px #22c55e' }}
+              className={clsx(
+                'absolute rounded-full bg-go',
+                collapsed ? 'left-0 top-1/2 h-5 w-[3px] -translate-y-1/2' : 'inset-y-2 left-0 w-[3px]',
+              )}
+              style={{ boxShadow: '0 0 10px rgba(34,197,94,0.65)' }}
             />
           )}
           <Icon size={18} strokeWidth={isActive ? 2.2 : 1.9} className="shrink-0" />
@@ -122,13 +126,13 @@ function Sidebar({ collapsed: collapsedPref, onToggle, mobileOpen, onCloseMobile
           {!collapsed && (
             <div className="min-w-0 leading-tight">
               <div className="font-display text-[1.06rem] font-semibold text-ink">Traffic AI Control</div>
-              <div className="truncate text-[0.72rem] text-faint">CNN monitoring & adaptive signals</div>
+              <div className="truncate text-[0.72rem] text-faint">CNN monitoring & adaptive signals · v1.0.0</div>
             </div>
           )}
           {!isDesktop && (
             <button
               type="button"
-              className="ml-auto rounded-md p-1.5 text-muted hover:text-ink"
+              className="focus-ring ml-auto rounded-md p-1.5 text-muted transition-colors duration-100 hover:text-ink"
               onClick={onCloseMobile}
               aria-label="Close navigation"
             >
@@ -155,12 +159,12 @@ function Sidebar({ collapsed: collapsedPref, onToggle, mobileOpen, onCloseMobile
         </nav>
 
         {isDesktop && (
-          <div className={clsx('border-t border-line p-3', collapsed && 'flex justify-center')}>
+          <div className={clsx('border-t border-line p-3', collapsed && 'flex flex-col items-center gap-2')}>
             <button
               type="button"
               onClick={onToggle}
               className={clsx(
-                'flex items-center gap-2.5 rounded-lg text-[0.84rem] text-muted transition-colors hover:bg-slate-800/50 hover:text-ink',
+                'focus-ring flex items-center gap-2.5 rounded-lg text-[0.84rem] text-muted transition-[background-color,color] duration-100 hover:bg-slate-800/50 hover:text-ink',
                 collapsed ? 'h-10 w-10 justify-center' : 'h-9 w-full px-3',
               )}
               aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -169,6 +173,14 @@ function Sidebar({ collapsed: collapsedPref, onToggle, mobileOpen, onCloseMobile
               {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
               {!collapsed && 'Collapse'}
             </button>
+            <div
+              className={clsx('mt-2 flex items-center gap-1.5 text-[0.7rem] text-faint', collapsed ? 'justify-center' : 'px-3')}
+              title="Traffic AI Control, version 1.0.0"
+            >
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-go/70" />
+              <span className="tnum">{collapsed ? 'v1' : 'v1.0.0'}</span>
+              {!collapsed && <span className="ml-auto truncate">CNN detector</span>}
+            </div>
           </div>
         )}
       </aside>
@@ -221,7 +233,7 @@ function HealthIndicator() {
       <button
         type="button"
         onClick={() => reload()}
-        className="inline-flex items-center gap-2 rounded-full border border-line bg-slate-900/60 px-2.5 py-1 text-slate-200 hover:border-line-strong"
+        className="focus-ring inline-flex items-center gap-2 rounded-full border border-line bg-slate-900/60 px-2.5 py-1 text-slate-200 transition-colors duration-100 hover:border-line-strong hover:text-ink"
         title={error ? error.message : 'Backend status — click to re-check'}
       >
         <Dot color={color} pulse={status === 'online'} />
@@ -260,7 +272,7 @@ export default function Layout() {
           <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line bg-night/80 px-4 backdrop-blur-md md:px-7">
             <button
               type="button"
-              className="rounded-md p-1.5 text-muted hover:text-ink md:hidden"
+              className="focus-ring rounded-md p-1.5 text-muted transition-colors duration-100 hover:text-ink md:hidden"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
             >

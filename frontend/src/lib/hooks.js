@@ -114,3 +114,13 @@ export function useMediaQuery(query) {
   }, [query])
   return matches
 }
+
+/**
+ * Set the browser tab title for the current page.
+ * Pass the page name only; the app suffix is added here.
+ */
+export function useDocumentTitle(title) {
+  useEffect(() => {
+    document.title = title ? `${title} · Traffic AI` : 'Traffic AI · Monitoring & Adaptive Signal Control'
+  }, [title])
+}

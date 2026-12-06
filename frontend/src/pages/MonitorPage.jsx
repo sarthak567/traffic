@@ -3,24 +3,25 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { Check, ChevronDown, Cctv, FolderOpen, LoaderCircle, RefreshCw, Upload, X } from 'lucide-react'
 import { analyzeVideo, deleteSession, getSession, listSessions } from '../lib/api'
-import { useApi, useInterval } from '../lib/hooks'
+import { useApi, useDocumentTitle, useInterval } from '../lib/hooks'
 import { DIRECTIONS, DIRECTION_COLORS, DIRECTION_LABELS } from '../lib/theme'
 import { fmtDuration, fromLocalInput } from '../lib/format'
 import { sessionName } from '../lib/data'
 import { useHealth } from '../components/Layout'
 import DropZone from '../components/DropZone'
 import SessionList from '../components/SessionList'
+import { useToast } from '../components/Toast'
 import {
   Button,
   EmptyState,
   ErrorNotice,
   Field,
   Input,
-  Loading,
   PageHeader,
   Panel,
   ProgressBar,
   Segmented,
+  SkeletonRows,
   StatusBadge,
 } from '../components/ui'
 
@@ -67,9 +68,11 @@ function Stage({ state, title, detail }) {
 }
 
 export default function MonitorPage() {
+  useDocumentTitle('Video monitoring')
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { health } = useHealth()
+  const toast = useToast()
   const [file, setFile] = useState(null)
   const [form, setForm] = useState(DEFAULTS)
   const [showAdvanced, setShowAdvanced] = useState(false)
@@ -158,6 +161,9 @@ export default function MonitorPage() {
       setParams({ session: id }, { replace: true })
       setFile(null)
       sessionsState.reload({ silent: true })
+      toast.success('Video accepted. Detection has started; progress is shown under Processing.', {
+        title: file.name,
+      })
     } catch (err) {
       if (err?.name !== 'AbortError') setSubmitError(err)
     } finally {
@@ -176,8 +182,9 @@ export default function MonitorPage() {
         setParams({}, { replace: true })
       }
       sessionsState.reload({ silent: true })
+      toast.success(`Session ${sessionName(s)} deleted.`)
     } catch (err) {
-      window.alert(err.message)
+      toast.error(err.message || 'The session could not be deleted.', { title: 'Delete failed' })
     }
   }
 
@@ -197,6 +204,7 @@ export default function MonitorPage() {
         <Panel className="xl:col-span-7" title="Analyse a video" subtitle="MP4, AVI, MOV, MKV or WebM up to the server limit (500 MB by default).">
           <form onSubmit={submit} className="space-y-5">
             <DropZone
+              id="video-drop"
               file={file}
               onFile={setFile}
               accept="video/*,.mp4,.avi,.mov,.mkv,.webm"
@@ -395,7 +403,7 @@ export default function MonitorPage() {
         bodyClassName="px-3 py-2"
       >
         {sessionsState.loading && !sessionsState.data ? (
-          <Loading />
+          <SkeletonRows rows={4} className="px-2" />
         ) : sessionsState.error ? (
           <div className="p-3">
             <ErrorNotice error={sessionsState.error} onRetry={sessionsState.reload} />
@@ -417,8 +425,16 @@ export default function MonitorPage() {
             }}
           />
         ) : (
-          <EmptyState icon={Cctv} title="No sessions yet">
-            Your analysed videos will be listed here.
+          <EmptyState
+            icon={Cctv}
+            title="No sessions yet"
+            action={
+              <Button variant="primary" icon={Upload} onClick={() => document.getElementById('video-drop')?.click()}>
+                Upload a video
+              </Button>
+            }
+          >
+            Your analysed videos will be listed here. Upload junction footage above to create the first one.
           </EmptyState>
         )}
       </Panel>

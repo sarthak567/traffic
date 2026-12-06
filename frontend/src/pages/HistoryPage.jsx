@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
 import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
-import { Cctv, ChartLine, Download, FileSpreadsheet, GitCompareArrows, Search, X } from 'lucide-react'
+import { Cctv, ChartLine, Download, FileSpreadsheet, GitCompareArrows, Search, Upload, X } from 'lucide-react'
 import { getSourceMeasurements, listScenarios, listSessions, sourceCsvUrl } from '../lib/api'
-import { useApi } from '../lib/hooks'
+import { useApi, useDocumentTitle } from '../lib/hooks'
 import { COMPARE_COLORS, DIRECTIONS, DIRECTION_COLORS, DIRECTION_LABELS } from '../lib/theme'
 import { fmtAuto, fmtClock, fmtDateTime, fmtShortDateTime, fmtTime, humanize } from '../lib/format'
 import { activeDirections, downsample, normalizeRecords, scenarioName, sessionName } from '../lib/data'
@@ -19,10 +19,12 @@ import {
   ErrorNotice,
   Input,
   Kpi,
-  Loading,
   PageHeader,
   Panel,
   Segmented,
+  Skeleton,
+  SkeletonRows,
+  SkeletonTable,
   StatusBadge,
 } from '../components/ui'
 
@@ -98,7 +100,7 @@ function CompareChart({ a, b, aName, bName, metric }) {
     return downsample([...map.values()].sort((x, y) => x.offset - y.offset), 900)
   }, [a, b, metric])
   return (
-    <ChartFrame height={300}>
+    <ChartFrame height={300} label={`Vehicle counts of ${aName} compared with ${bName}`}>
       <LineChart data={rows} margin={{ top: 6, right: 12, bottom: 0, left: -12 }}>
         <CartesianGrid {...gridProps} />
         <XAxis {...axisProps} dataKey="offset" type="number" domain={['dataMin', 'dataMax']} tickFormatter={fmtClock} minTickGap={30} />
@@ -112,6 +114,7 @@ function CompareChart({ a, b, aName, bName, metric }) {
 }
 
 export default function HistoryPage() {
+  useDocumentTitle('Traffic history')
   const [params, setParams] = useSearchParams()
   const a = parseRef(params.get('a'))
   const b = parseRef(params.get('b'))
@@ -200,12 +203,27 @@ export default function HistoryPage() {
             </div>
           </div>
           {listsLoading ? (
-            <Loading />
+            <SkeletonRows rows={5} className="px-1" />
           ) : listError ? (
             <ErrorNotice error={listError} onRetry={() => { sessionsState.reload(); scenariosState.reload() }} />
           ) : !listSessionsShown.length && !listScenariosShown.length ? (
-            <EmptyState icon={ChartLine} title={q ? 'No matches' : 'No time series yet'} className="py-8">
-              {q ? 'Try another name.' : 'Analyse a video or add a scenario to build traffic history.'}
+            <EmptyState
+              icon={ChartLine}
+              title={q ? 'No matches' : 'No time series yet'}
+              className="py-8"
+              action={
+                q ? (
+                  <Button size="sm" variant="secondary" icon={X} onClick={() => setQuery('')}>
+                    Clear search
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="primary" icon={Upload} to="/monitor">
+                    Analyse a video
+                  </Button>
+                )
+              }
+            >
+              {q ? 'Try another name, or clear the search to see every source.' : 'Analyse a video or add a scenario to build traffic history.'}
             </EmptyState>
           ) : (
             <div className="max-h-[640px] space-y-3 overflow-y-auto pr-1">
@@ -328,7 +346,7 @@ export default function HistoryPage() {
                     {metric !== 'total' && <span style={{ color: DIRECTION_COLORS[metric] }}>{DIRECTION_LABELS[metric]} approach</span>}
                   </div>
                   {aState.loading || bState.loading ? (
-                    <Loading />
+                    <Skeleton className="h-[300px] w-full" />
                   ) : bState.error ? (
                     <ErrorNotice error={bState.error} onRetry={bState.reload} />
                   ) : (
@@ -344,7 +362,7 @@ export default function HistoryPage() {
 
               <Panel title="Vehicles per approach over time" subtitle="A's records, one line per approach">
                 {aState.loading ? (
-                  <Loading />
+                  <Skeleton className="h-[290px] w-full" />
                 ) : aRecs.length ? (
                   <DirectionCountsChart records={aRecs} directions={dirs} showTotal height={290} />
                 ) : (
@@ -359,7 +377,13 @@ export default function HistoryPage() {
               )}
 
               <Panel title="Records" subtitle="As stored in the database">
-                {aState.loading ? <Loading /> : <MeasurementsTable records={aRecs} pageSize={50} />}
+                {aState.loading ? (
+                  <SkeletonTable rows={6} cols={6} />
+                ) : aState.error ? (
+                  <ErrorNotice error={aState.error} onRetry={aState.reload} />
+                ) : (
+                  <MeasurementsTable records={aRecs} pageSize={50} />
+                )}
               </Panel>
             </>
           )}

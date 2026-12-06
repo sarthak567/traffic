@@ -7,7 +7,7 @@ import { fmtBytes } from '../lib/format'
  * Drag-and-drop file picker.
  * accept: input accept string; extensions: ['.mp4', ...] for drop validation.
  */
-export default function DropZone({ file, onFile, accept, extensions, disabled, title, hint, icon: Icon = FileUp, compact = false }) {
+export default function DropZone({ file, onFile, accept, extensions, disabled, title, hint, icon: Icon = FileUp, compact = false, id }) {
   const inputRef = useRef(null)
   const [drag, setDrag] = useState(false)
   const [error, setError] = useState(null)
@@ -28,6 +28,7 @@ export default function DropZone({ file, onFile, accept, extensions, disabled, t
   return (
     <div>
       <div
+        id={id}
         role="button"
         tabIndex={disabled ? -1 : 0}
         aria-disabled={disabled}
@@ -49,7 +50,7 @@ export default function DropZone({ file, onFile, accept, extensions, disabled, t
           if (!disabled) pick(e.dataTransfer.files?.[0])
         }}
         className={clsx(
-          'relative flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed text-center transition-colors',
+          'focus-ring relative flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed text-center transition-[background-color,border-color,color] duration-100',
           compact ? 'px-4 py-5' : 'px-6 py-9',
           drag ? 'border-accent bg-accent/10' : 'border-line-strong bg-slate-950/30 hover:border-slate-400/50 hover:bg-slate-900/40',
           disabled && 'pointer-events-none opacity-50',
@@ -80,7 +81,7 @@ export default function DropZone({ file, onFile, accept, extensions, disabled, t
           {!disabled && (
             <button
               type="button"
-              className="rounded p-0.5 text-muted hover:text-ink"
+              className="focus-ring rounded p-0.5 text-muted transition-colors duration-100 hover:text-ink"
               onClick={() => onFile(null)}
               aria-label="Remove file"
             >

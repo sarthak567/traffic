@@ -28,13 +28,14 @@ import {
   scenarioCsvUrl,
   uploadScenario,
 } from '../lib/api'
-import { useApi } from '../lib/hooks'
+import { useApi, useDocumentTitle } from '../lib/hooks'
 import { DIRECTIONS, DIRECTION_COLORS, DIRECTION_LABELS } from '../lib/theme'
 import { fmtAuto, fmtDate, fmtShortDateTime, fmtTime, fromLocalInput, humanize } from '../lib/format'
 import { activeDirections, normalizeRecords, normalizeRun, scenarioName, sessionName } from '../lib/data'
 import { TrafficLightIcon } from '../components/icons'
 import DropZone from '../components/DropZone'
 import MeasurementsTable from '../components/MeasurementsTable'
+import { useToast } from '../components/Toast'
 import { DirectionCountsChart } from '../components/TrafficCharts'
 import {
   Badge,
@@ -44,11 +45,13 @@ import {
   ErrorNotice,
   Field,
   Input,
-  Loading,
   PageHeader,
   Panel,
   ProgressBar,
   Select,
+  Skeleton,
+  SkeletonRows,
+  SkeletonTable,
   StatusBadge,
   Td,
   Th,
@@ -183,6 +186,15 @@ function ScenarioInspector({ item, onRunSignal, runningId, onClose }) {
     >
       <div className="grid gap-6 xl:grid-cols-12">
         <div className="xl:col-span-4">
+          {detail.error && (
+            <ErrorNotice
+              compact
+              className="mb-3"
+              error={detail.error}
+              onRetry={detail.reload}
+              title="Scenario details could not be refreshed"
+            />
+          )}
           <ValidationReport scenario={scenario} validation={item.validation || scenario.validation} />
         </div>
         <div className="min-w-0 space-y-5 xl:col-span-8">
@@ -191,7 +203,7 @@ function ScenarioInspector({ item, onRunSignal, runningId, onClose }) {
               Invalid files are kept for reference but store no records.
             </EmptyState>
           ) : meas.loading && !item.preview ? (
-            <Loading />
+            <Skeleton className="h-[240px] w-full" />
           ) : (
             <>
               {meas.error && <ErrorNotice compact error={meas.error} onRetry={meas.reload} />}
@@ -214,7 +226,9 @@ function ScenarioInspector({ item, onRunSignal, runningId, onClose }) {
 // Page
 // ---------------------------------------------------------------------------
 export default function ScenariosPage() {
+  useDocumentTitle('Scenarios')
   const navigate = useNavigate()
+  const toast = useToast()
   const scenariosState = useApi(() => listScenarios(), [])
   const scenarios = scenariosState.data || []
   const presetsState = useApi(() => getScenarioPresets(), [])
@@ -247,10 +261,20 @@ export default function ScenariosPage() {
     setUpPct(0)
     try {
       const res = await uploadScenario(fd, (f) => setUpPct(f * 100))
-      setInspect({ scenario: res.scenario || res, validation: res.validation, preview: res.preview })
+      const uploaded = res.scenario || res
+      setInspect({ scenario: uploaded, validation: res.validation, preview: res.preview })
       setFile(null)
       setUpName('')
       scenariosState.reload({ silent: true })
+      if (uploaded?.status === 'invalid') {
+        toast.error('The file was rejected and no records were stored. Fix the listed errors and upload again.', {
+          title: 'Validation failed',
+        })
+      } else {
+        toast.success(`${fmtAuto(uploaded?.record_count ?? 0)} records stored and ready for the controller.`, {
+          title: 'Scenario accepted',
+        })
+      }
     } catch (err) {
       setUpError(err)
     } finally {
@@ -282,8 +306,12 @@ export default function ScenariosPage() {
       if (gen.scenario_name.trim()) body.scenario_name = gen.scenario_name.trim()
       if (gen.start_time) body.start_time = fromLocalInput(gen.start_time)
       const res = await generateScenario(body)
-      setInspect({ scenario: res.scenario || res, validation: res.validation, preview: res.preview })
+      const generated = res.scenario || res
+      setInspect({ scenario: generated, validation: res.validation, preview: res.preview })
       scenariosState.reload({ silent: true })
+      toast.success(`Preset ${humanize(gen.preset)} generated with ${fmtAuto(generated?.record_count ?? 0)} records.`, {
+        title: 'Scenario generated',
+      })
     } catch (err) {
       setGenError(err)
     } finally {
@@ -319,6 +347,9 @@ export default function ScenariosPage() {
       const res = await combineScenarios(body)
       setInspect({ scenario: res.scenario || res, validation: res.validation || res.scenario?.validation, preview: res.preview })
       scenariosState.reload({ silent: true })
+      toast.success(`Merged ${comboCount} approach${comboCount > 1 ? 'es' : ''} into one junction scenario.`, {
+        title: 'Scenarios combined',
+      })
     } catch (err) {
       setComboError(err)
     } finally {
@@ -331,6 +362,7 @@ export default function ScenariosPage() {
     setActionError(null)
     try {
       const res = normalizeRun(await runSignalControl({ source_type: 'scenario', source_id: id }))
+      toast.success('Adaptive run saved. Opening its decisions.', { title: 'Signal control finished' })
       if (res.runId) navigate(`/signal?run=${res.runId}`)
       else navigate(`/signal?source_type=scenario&source_id=${id}`)
     } catch (err) {
@@ -346,8 +378,9 @@ export default function ScenariosPage() {
       await deleteScenario(s.scenario_id)
       if (inspect?.scenario?.scenario_id === s.scenario_id) setInspect(null)
       scenariosState.reload({ silent: true })
+      toast.success(`Scenario ${scenarioName(s)} deleted.`)
     } catch (err) {
-      setActionError(err)
+      toast.error(err.message || 'The scenario could not be deleted.', { title: 'Delete failed' })
     }
   }
 
@@ -358,7 +391,7 @@ export default function ScenariosPage() {
         description="Traffic test data for the signal controller: upload TXT/CSV files, generate synthetic traffic, or merge single-approach videos into one junction."
       />
 
-      {actionError && <ErrorNotice error={actionError} />}
+      {actionError && <ErrorNotice error={actionError} title="Action failed" onDismiss={() => setActionError(null)} />}
 
       <div className="grid gap-6 xl:grid-cols-3">
         {/* Upload */}
@@ -453,7 +486,7 @@ export default function ScenariosPage() {
         <Panel title="Combine approach videos" subtitle="Four single-approach cameras become one four-way junction, aligned by interval.">
           <form onSubmit={doCombine} className="space-y-4">
             {sessionsState.loading && !sessionsState.data ? (
-              <Loading />
+              <SkeletonRows rows={2} avatar={false} />
             ) : sessionsState.error ? (
               <ErrorNotice compact error={sessionsState.error} onRetry={sessionsState.reload} />
             ) : !singleSessions.length ? (
@@ -506,8 +539,8 @@ export default function ScenariosPage() {
 
       <Panel title="Saved scenarios" subtitle="Newest first" bodyClassName="p-0">
         {scenariosState.loading && !scenariosState.data ? (
-          <div className="px-5">
-            <Loading />
+          <div className="p-5">
+            <SkeletonTable rows={6} cols={7} />
           </div>
         ) : scenariosState.error ? (
           <div className="p-5">

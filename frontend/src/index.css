@@ -33,10 +33,20 @@
   --color-truck: #c084fc;
 
   --animate-lamp: lamp 2.4s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+  --animate-toast-in: toast-in 140ms ease-out;
 
   @keyframes lamp {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.55; }
+  }
+  @keyframes shimmer {
+    0% { background-position: 140% 0; }
+    100% { background-position: -40% 0; }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.99); }
+    to { opacity: 1; transform: none; }
   }
 }
 
@@ -67,7 +77,6 @@
   :focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
-    border-radius: 6px;
   }
   ::selection {
     background: rgb(142 162 255 / 0.35);
@@ -103,6 +112,30 @@
 
 @utility tnum {
   font-variant-numeric: tabular-nums;
+}
+
+/* Loading placeholder: a low-contrast sheen sized by the caller. */
+@utility skeleton {
+  border-radius: 6px;
+  background-color: rgb(148 163 184 / 0.1);
+  background-image: linear-gradient(
+    90deg,
+    rgb(148 163 184 / 0.06) 0%,
+    rgb(148 163 184 / 0.2) 45%,
+    rgb(148 163 184 / 0.06) 90%
+  );
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: var(--animate-shimmer);
+}
+
+/* Keyboard focus ring shared by every interactive control. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgb(142 162 255 / 0.18);
+  }
 }
 
 @utility panel {

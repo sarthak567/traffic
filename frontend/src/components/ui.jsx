@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import clsx from 'clsx'
-import { AlertTriangle, Inbox, LoaderCircle, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Inbox, LoaderCircle, RefreshCw, X } from 'lucide-react'
 import { DENSITY_COLORS, SEVERITY_COLORS, CONGESTION_COLORS, CONGESTION_LABELS } from '../lib/theme'
 import { humanize } from '../lib/format'
 
@@ -73,8 +73,9 @@ export function Button({
   ...rest
 }) {
   const cls = clsx(
-    'inline-flex shrink-0 select-none items-center font-medium whitespace-nowrap transition-colors duration-100',
-    'disabled:cursor-not-allowed disabled:opacity-55',
+    'focus-ring inline-flex shrink-0 select-none items-center font-medium whitespace-nowrap',
+    'transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-100',
+    'active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 disabled:active:translate-y-0',
     BUTTON_VARIANTS[variant],
     BUTTON_SIZES[size],
     className,
@@ -106,7 +107,7 @@ export function Button({
     )
   }
   return (
-    <button type={type} className={cls} disabled={disabled || loading} {...rest}>
+    <button type={type} className={cls} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
       {content}
     </button>
   )
@@ -194,7 +195,7 @@ export function StatusBadge({ status, progress }) {
 // KPI tile
 // ---------------------------------------------------------------------------
 
-export function Kpi({ label, value, unit, hint, icon: Icon, color, className, children }) {
+export function Kpi({ label, value, unit, hint, icon: Icon, color, className, loading = false, children }) {
   return (
     <div className={clsx('panel relative overflow-hidden px-4 py-3.5', className)}>
       {color && <span aria-hidden className="absolute inset-y-3 left-0 w-[3px] rounded-r" style={{ backgroundColor: color }} />}
@@ -202,9 +203,15 @@ export function Kpi({ label, value, unit, hint, icon: Icon, color, className, ch
         <span className="truncate">{label}</span>
         {Icon && <Icon size={16} className="shrink-0 text-faint" aria-hidden />}
       </div>
-      <div className="mt-1 flex items-baseline gap-1.5">
-        <span className="font-display text-[1.85rem] font-semibold leading-none tnum text-ink">{value ?? '—'}</span>
-        {unit && <span className="text-[0.85rem] text-muted">{unit}</span>}
+      <div className="mt-1 flex h-[1.85rem] items-baseline gap-1.5">
+        {loading ? (
+          <Skeleton className="h-[1.35rem] w-16" />
+        ) : (
+          <>
+            <span className="font-display text-[1.85rem] font-semibold leading-none tnum text-ink">{value ?? '—'}</span>
+            {unit && <span className="text-[0.85rem] text-muted">{unit}</span>}
+          </>
+        )}
       </div>
       {hint && <div className="mt-1.5 truncate text-[0.78rem] text-faint">{hint}</div>}
       {children}
@@ -220,6 +227,100 @@ export function Spinner({ size = 18, className }) {
   return <LoaderCircle size={size} className={clsx('animate-spin text-muted', className)} aria-hidden />
 }
 
+/** Shimmer block used to hold the shape of content that is still loading. */
+export function Skeleton({ className, rounded = 'rounded-md' }) {
+  return <span aria-hidden className={clsx('skeleton block', rounded, className)} />
+}
+
+export function SkeletonText({ lines = 3, className, lineClassName }) {
+  return (
+    <div aria-hidden className={clsx('space-y-2', className)}>
+      {Array.from({ length: lines }).map((_, i) => (
+        <Skeleton key={i} className={clsx('h-2.5', i === lines - 1 ? 'w-2/3' : 'w-full', lineClassName)} />
+      ))}
+    </div>
+  )
+}
+
+/** Placeholder rows for a list (session lists, run lists, alerts). */
+export function SkeletonRows({ rows = 4, className, avatar = true }) {
+  return (
+    <div role="status" aria-label="Loading" className={clsx('divide-y divide-line', className)}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 py-3">
+          {avatar && <Skeleton className="h-9 w-9 shrink-0" />}
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3 w-2/5" />
+            <Skeleton className="h-2.5 w-3/5" />
+          </div>
+          <Skeleton className="h-5 w-16" rounded="rounded-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Placeholder table with the same header/row rhythm as DataTable. */
+export function SkeletonTable({ rows = 6, cols = 5, className }) {
+  return (
+    <div role="status" aria-label="Loading table" className={clsx('overflow-hidden rounded-lg border border-line', className)}>
+      <div className="flex gap-4 border-b border-line bg-[#111a2b] px-3 py-2.5">
+        {Array.from({ length: cols }).map((_, c) => (
+          <Skeleton key={c} className={clsx('h-2.5 flex-1', c === 0 && 'max-w-[32%]')} />
+        ))}
+      </div>
+      <div className="divide-y divide-line/70">
+        {Array.from({ length: rows }).map((_, r) => (
+          <div key={r} className="flex items-center gap-4 px-3 py-3">
+            {Array.from({ length: cols }).map((_, c) => (
+              <Skeleton key={c} className={clsx('h-3 flex-1', c === 0 && 'max-w-[32%]')} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** Full-page placeholder for the lazy route fallback. */
+export function PageSkeleton({ label = 'Loading page…' }) {
+  return (
+    <div role="status" aria-live="polite" className="space-y-6">
+      <span className="sr-only">{label}</span>
+      <div className="space-y-2">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-3 w-full max-w-xl" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="panel space-y-3 px-4 py-3.5">
+            <Skeleton className="h-2.5 w-20" />
+            <Skeleton className="h-6 w-16" />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-6 xl:grid-cols-12">
+        <div className="panel xl:col-span-7">
+          <div className="border-b border-line px-5 py-3.5">
+            <Skeleton className="h-4 w-40" />
+          </div>
+          <div className="p-5">
+            <SkeletonText lines={4} />
+          </div>
+        </div>
+        <div className="panel xl:col-span-5">
+          <div className="border-b border-line px-5 py-3.5">
+            <Skeleton className="h-4 w-32" />
+          </div>
+          <div className="p-5">
+            <Skeleton className="h-32 w-full" />
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function Loading({ label = 'Loading…', className }) {
   return (
     <div className={clsx('flex items-center gap-2.5 py-8 text-[0.9rem] text-muted', className)} role="status">
@@ -229,7 +330,7 @@ export function Loading({ label = 'Loading…', className }) {
   )
 }
 
-export function ErrorNotice({ error, onRetry, title, className, compact = false }) {
+export function ErrorNotice({ error, onRetry, onDismiss, title, className, compact = false }) {
   if (!error) return null
   const message = typeof error === 'string' ? error : error.message || 'Something went wrong.'
   return (
@@ -251,18 +352,34 @@ export function ErrorNotice({ error, onRetry, title, className, compact = false 
           Retry
         </Button>
       )}
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss error"
+          className="focus-ring -my-1 shrink-0 rounded-md p-1 text-red-300/80 transition-colors duration-100 hover:text-red-100"
+        >
+          <X size={15} />
+        </button>
+      )}
     </div>
   )
 }
 
-export function EmptyState({ icon: Icon = Inbox, title, children, action, className }) {
+export function EmptyState({ icon: Icon = Inbox, title, children, action, className, bare = false }) {
   return (
-    <div className={clsx('flex flex-col items-center justify-center px-6 py-10 text-center', className)}>
-      <div className="mb-3 grid h-11 w-11 place-items-center rounded-full border border-line bg-slate-800/50">
-        <Icon size={20} className="text-muted" aria-hidden />
+    <div
+      className={clsx(
+        'flex flex-col items-center justify-center px-6 py-10 text-center',
+        !bare && 'rounded-xl border border-dashed border-line bg-slate-950/20',
+        className,
+      )}
+    >
+      <div className="mb-3 grid h-11 w-11 place-items-center rounded-full border border-line bg-slate-800/50 text-muted">
+        <Icon size={20} aria-hidden />
       </div>
       {title && <div className="font-display text-[1.02rem] font-semibold text-ink">{title}</div>}
-      {children && <div className="mt-1 max-w-md text-[0.88rem] text-muted">{children}</div>}
+      {children && <div className="mt-1 max-w-md text-[0.88rem] leading-relaxed text-muted">{children}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
@@ -361,9 +478,9 @@ export function Segmented({ options, value, onChange, className, size = 'md', ar
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={clsx(
-              'inline-flex items-center gap-1.5 rounded-md font-medium transition-colors',
+              'focus-ring inline-flex items-center gap-1.5 rounded-md font-medium transition-[background-color,color] duration-100',
               size === 'sm' ? 'px-2.5 py-1 text-[0.8rem]' : 'px-3 py-1.5 text-[0.86rem]',
-              active ? 'bg-slate-700/80 text-ink shadow-sm' : 'text-muted hover:text-ink',
+              active ? 'bg-slate-700/80 text-ink shadow-sm' : 'text-muted hover:bg-slate-800/60 hover:text-ink',
             )}
           >
             {Icon && <Icon size={14} aria-hidden />}
@@ -409,7 +526,7 @@ export function Th({ children, className, align = 'left' }) {
     <th
       className={clsx(
         'sticky top-0 z-[1] whitespace-nowrap border-b border-line bg-[#111a2b] px-3 py-2 text-[0.78rem] font-semibold text-muted',
-        align === 'right' && 'text-right',
+        align === 'right' && 'text-right tnum',
         align === 'center' && 'text-center',
         className,
       )}

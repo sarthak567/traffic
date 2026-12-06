@@ -70,8 +70,21 @@ export default function DecisionsTable({ decisions = [], selected, onSelect, max
                 rowRefs.current[i] = el
               }}
               onClick={onSelect ? () => onSelect(i) : undefined}
+              onKeyDown={
+                onSelect
+                  ? (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onSelect(i)
+                      }
+                    }
+                  : undefined
+              }
+              tabIndex={onSelect ? 0 : undefined}
+              aria-selected={onSelect ? active : undefined}
               className={clsx(
-                onSelect && 'cursor-pointer',
+                'transition-colors duration-100',
+                onSelect && 'cursor-pointer focus-visible:bg-slate-700/50',
                 active ? 'bg-slate-700/40' : 'hover:bg-slate-800/40',
               )}
             >
