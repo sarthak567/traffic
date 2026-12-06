@@ -1,0 +1,590 @@
+{
+  "trained": true,
+  "model_name": "traffic_yolov8n",
+  "architecture": "YOLOv8n (CNN backbone CSPDarknet + PAN neck + decoupled anchor-free head)",
+  "base_weights": "yolov8n.pt \u2014 COCO-2017 pretrained (Ultralytics)",
+  "finetune_started_from": "C:\\Users\\uer\\Desktop\\traffic-ai-system\\models\\traffic_yolov8n.pt",
+  "framework": "Ultralytics 8.4.227 / PyTorch 2.11.0+cu128",
+  "parameters": 3138732,
+  "gflops": 8.75,
+  "weights_size_mb": 6.5,
+  "classes": [
+    "car",
+    "motorcycle",
+    "bus",
+    "truck"
+  ],
+  "dataset": {
+    "name": "traffic4 \u2014 UA-DETRAC (sequence-level split) + COCO-2017 motorcycle subset",
+    "sources": [
+      {
+        "name": "UA-DETRAC",
+        "url": "https://detrac-db.rit.albany.edu/",
+        "license": "CC BY-NC-SA 3.0",
+        "use": "traffic-camera frames 960x540 from 100 sequences (Beijing/Tianjin); classes car+van->car, bus->bus, others->truck; ignored regions masked"
+      },
+      {
+        "name": "COCO 2017",
+        "url": "https://cocodataset.org/",
+        "license": "CC BY 4.0 (annotations)",
+        "use": "images containing motorcycles (UA-DETRAC has no motorcycle class); car/bus/truck boxes kept too"
+      }
+    ],
+    "split_policy": "UA-DETRAC train sequences -> train; the 40 official UA-DETRAC test sequences are split by sequence (weather-stratified) into val and test, so no camera clip is in two splits. COCO: train2017 images -> train, val2017 images -> val/test.",
+    "classes": [
+      "car",
+      "motorcycle",
+      "bus",
+      "truck"
+    ],
+    "splits": {
+      "train": {
+        "images": 7695,
+        "by_source": {
+          "coco": 1800,
+          "detrac": 5895
+        },
+        "boxes": {
+          "motorcycle": 4115,
+          "car": 42469,
+          "truck": 725,
+          "bus": 2602
+        },
+        "total_boxes": 49911
+      },
+      "val": {
+        "images": 1236,
+        "by_source": {
+          "coco": 72,
+          "detrac": 1164
+        },
+        "boxes": {
+          "motorcycle": 154,
+          "bus": 1485,
+          "car": 12341,
+          "truck": 400
+        },
+        "total_boxes": 14380
+      },
+      "test": {
+        "images": 1156,
+        "by_source": {
+          "coco": 73,
+          "detrac": 1083
+        },
+        "boxes": {
+          "motorcycle": 145,
+          "truck": 308,
+          "car": 11175,
+          "bus": 1404
+        },
+        "total_boxes": 13032
+      }
+    },
+    "detrac_sequences": {
+      "train_seqs": [
+        "MVI_20011",
+        "MVI_20012",
+        "MVI_20032",
+        "MVI_20033",
+        "MVI_20034",
+        "MVI_20035",
+        "MVI_20051",
+        "MVI_20052",
+        "MVI_20061",
+        "MVI_20062",
+        "MVI_20063",
+        "MVI_20064",
+        "MVI_20065",
+        "MVI_39761",
+        "MVI_39771",
+        "MVI_39781",
+        "MVI_39801",
+        "MVI_39811",
+        "MVI_39821",
+        "MVI_39851",
+        "MVI_39861",
+        "MVI_39931",
+        "MVI_40131",
+        "MVI_40141",
+        "MVI_40152",
+        "MVI_40161",
+        "MVI_40162",
+        "MVI_40171",
+        "MVI_40172",
+        "MVI_40181",
+        "MVI_40191",
+        "MVI_40192",
+        "MVI_40201",
+        "MVI_40204",
+        "MVI_40211",
+        "MVI_40212",
+        "MVI_40213",
+        "MVI_40241",
+        "MVI_40243",
+        "MVI_40244",
+        "MVI_40732",
+        "MVI_40751",
+        "MVI_40752",
+        "MVI_40871",
+        "MVI_40962",
+        "MVI_40963",
+        "MVI_40981",
+        "MVI_40991",
+        "MVI_40992",
+        "MVI_41063",
+        "MVI_41073",
+        "MVI_63521",
+        "MVI_63525",
+        "MVI_63544",
+        "MVI_63552",
+        "MVI_63553",
+        "MVI_63554",
+        "MVI_63561",
+        "MVI_63562",
+        "MVI_63563"
+      ],
+      "val_seqs": [
+        "MVI_39051",
+        "MVI_39211",
+        "MVI_39271",
+        "MVI_39361",
+        "MVI_40701",
+        "MVI_40714",
+        "MVI_40761",
+        "MVI_40763",
+        "MVI_40771",
+        "MVI_40772",
+        "MVI_40773",
+        "MVI_40793",
+        "MVI_40852",
+        "MVI_40854",
+        "MVI_40855",
+        "MVI_40863",
+        "MVI_40864",
+        "MVI_40901",
+        "MVI_40904",
+        "MVI_40905"
+      ],
+      "test_seqs": [
+        "MVI_39031",
+        "MVI_39311",
+        "MVI_39371",
+        "MVI_39401",
+        "MVI_39501",
+        "MVI_39511",
+        "MVI_40711",
+        "MVI_40712",
+        "MVI_40742",
+        "MVI_40743",
+        "MVI_40762",
+        "MVI_40774",
+        "MVI_40775",
+        "MVI_40792",
+        "MVI_40851",
+        "MVI_40853",
+        "MVI_40891",
+        "MVI_40892",
+        "MVI_40902",
+        "MVI_40903"
+      ],
+      "video_seqs": [
+        "MVI_39501",
+        "MVI_40774"
+      ]
+    }
+  },
+  "training": {
+    "epochs_requested": 12,
+    "epochs_completed": 12,
+    "best_epoch": 9,
+    "imgsz": 640,
+    "batch": 16,
+    "optimizer": "auto",
+    "patience": "12",
+    "augmentation": "Ultralytics defaults: mosaic (off for last 10 epochs), HSV jitter, random scale/translate, horizontal flip",
+    "train_minutes": 18.3,
+    "hardware": "NVIDIA GeForce RTX 3060 Laptop GPU",
+    "history": [
+      {
+        "epoch": 1,
+        "train_box_loss": 0.99976,
+        "train_cls_loss": 0.64518,
+        "val_box_loss": 1.16439,
+        "val_cls_loss": 0.86923,
+        "precision": 0.66845,
+        "recall": 0.43443,
+        "map50": 0.58286,
+        "map50_95": 0.37719,
+        "time": 159.015
+      },
+      {
+        "epoch": 2,
+        "train_box_loss": 1.04584,
+        "train_cls_loss": 0.69509,
+        "val_box_loss": 1.17564,
+        "val_cls_loss": 0.91386,
+        "precision": 0.63232,
+        "recall": 0.46077,
+        "map50": 0.52415,
+        "map50_95": 0.33409,
+        "time": 256.642
+      },
+      {
+        "epoch": 3,
+        "train_box_loss": 1.03128,
+        "train_cls_loss": 0.68667,
+        "val_box_loss": 1.18664,
+        "val_cls_loss": 0.95148,
+        "precision": 0.6215,
+        "recall": 0.40543,
+        "map50": 0.51337,
+        "map50_95": 0.33624,
+        "time": 362.723
+      },
+      {
+        "epoch": 4,
+        "train_box_loss": 0.99665,
+        "train_cls_loss": 0.65958,
+        "val_box_loss": 1.13142,
+        "val_cls_loss": 0.86585,
+        "precision": 0.46941,
+        "recall": 0.63993,
+        "map50": 0.52667,
+        "map50_95": 0.34491,
+        "time": 465.444
+      },
+      {
+        "epoch": 5,
+        "train_box_loss": 0.96343,
+        "train_cls_loss": 0.63149,
+        "val_box_loss": 1.09537,
+        "val_cls_loss": 0.79862,
+        "precision": 0.70506,
+        "recall": 0.44336,
+        "map50": 0.54445,
+        "map50_95": 0.35271,
+        "time": 562.895
+      },
+      {
+        "epoch": 6,
+        "train_box_loss": 0.94469,
+        "train_cls_loss": 0.60724,
+        "val_box_loss": 1.12015,
+        "val_cls_loss": 0.79256,
+        "precision": 0.56677,
+        "recall": 0.59595,
+        "map50": 0.55794,
+        "map50_95": 0.37281,
+        "time": 652.128
+      },
+      {
+        "epoch": 7,
+        "train_box_loss": 0.92724,
+        "train_cls_loss": 0.58693,
+        "val_box_loss": 1.10581,
+        "val_cls_loss": 0.79673,
+        "precision": 0.57964,
+        "recall": 0.53892,
+        "map50": 0.5513,
+        "map50_95": 0.36947,
+        "time": 741.393
+      },
+      {
+        "epoch": 8,
+        "train_box_loss": 0.90061,
+        "train_cls_loss": 0.56565,
+        "val_box_loss": 1.09073,
+        "val_cls_loss": 0.71784,
+        "precision": 0.59538,
+        "recall": 0.63076,
+        "map50": 0.64395,
+        "map50_95": 0.43428,
+        "time": 812.275
+      },
+      {
+        "epoch": 9,
+        "train_box_loss": 0.88002,
+        "train_cls_loss": 0.53511,
+        "val_box_loss": 1.11888,
+        "val_cls_loss": 0.76088,
+        "precision": 0.677,
+        "recall": 0.67357,
+        "map50": 0.68549,
+        "map50_95": 0.45657,
+        "time": 903.154
+      },
+      {
+        "epoch": 10,
+        "train_box_loss": 0.85219,
+        "train_cls_loss": 0.5088,
+        "val_box_loss": 1.08214,
+        "val_cls_loss": 0.76635,
+        "precision": 0.62133,
+        "recall": 0.53973,
+        "map50": 0.57018,
+        "map50_95": 0.38305,
+        "time": 968.08
+      },
+      {
+        "epoch": 11,
+        "train_box_loss": 0.83369,
+        "train_cls_loss": 0.48889,
+        "val_box_loss": 1.08464,
+        "val_cls_loss": 0.72986,
+        "precision": 0.57107,
+        "recall": 0.67102,
+        "map50": 0.60901,
+        "map50_95": 0.41929,
+        "time": 1032.76
+      },
+      {
+        "epoch": 12,
+        "train_box_loss": 0.81404,
+        "train_cls_loss": 0.46817,
+        "val_box_loss": 1.06467,
+        "val_cls_loss": 0.71422,
+        "precision": 0.60953,
+        "recall": 0.60286,
+        "map50": 0.63686,
+        "map50_95": 0.43962,
+        "time": 1097.92
+      }
+    ]
+  },
+  "metrics": {
+    "val": {
+      "overall": {
+        "precision": 0.6752,
+        "recall": 0.6736,
+        "map50": 0.6854,
+        "map50_95": 0.4566
+      },
+      "per_class": [
+        {
+          "class": "car",
+          "precision": 0.8822,
+          "recall": 0.7848,
+          "map50": 0.8641,
+          "map50_95": 0.6078
+        },
+        {
+          "class": "motorcycle",
+          "precision": 0.3719,
+          "recall": 0.6234,
+          "map50": 0.5226,
+          "map50_95": 0.2861
+        },
+        {
+          "class": "bus",
+          "precision": 0.7385,
+          "recall": 0.6924,
+          "map50": 0.7611,
+          "map50_95": 0.5199
+        },
+        {
+          "class": "truck",
+          "precision": 0.7079,
+          "recall": 0.5938,
+          "map50": 0.594,
+          "map50_95": 0.4126
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 0.66,
+        "inference": 2.05,
+        "loss": 0.0,
+        "postprocess": 1.38
+      }
+    },
+    "test": {
+      "overall": {
+        "precision": 0.6659,
+        "recall": 0.5802,
+        "map50": 0.612,
+        "map50_95": 0.4081
+      },
+      "per_class": [
+        {
+          "class": "car",
+          "precision": 0.8885,
+          "recall": 0.7825,
+          "map50": 0.8401,
+          "map50_95": 0.5853
+        },
+        {
+          "class": "motorcycle",
+          "precision": 0.623,
+          "recall": 0.5793,
+          "map50": 0.639,
+          "map50_95": 0.3712
+        },
+        {
+          "class": "bus",
+          "precision": 0.8357,
+          "recall": 0.7607,
+          "map50": 0.8081,
+          "map50_95": 0.5579
+        },
+        {
+          "class": "truck",
+          "precision": 0.3162,
+          "recall": 0.1982,
+          "map50": 0.1606,
+          "map50_95": 0.1181
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 0.6,
+        "inference": 2.21,
+        "loss": 0.0,
+        "postprocess": 1.53
+      }
+    }
+  },
+  "baseline_coco_yolov8n": {
+    "test": {
+      "overall": {
+        "precision": 0.6253,
+        "recall": 0.5878,
+        "map50": 0.6,
+        "map50_95": 0.4182
+      },
+      "per_class": [
+        {
+          "class": "car",
+          "precision": 0.9143,
+          "recall": 0.6853,
+          "map50": 0.7799,
+          "map50_95": 0.5202
+        },
+        {
+          "class": "motorcycle",
+          "precision": 0.3858,
+          "recall": 0.5862,
+          "map50": 0.5466,
+          "map50_95": 0.383
+        },
+        {
+          "class": "bus",
+          "precision": 0.8728,
+          "recall": 0.6304,
+          "map50": 0.7189,
+          "map50_95": 0.5025
+        },
+        {
+          "class": "truck",
+          "precision": 0.3283,
+          "recall": 0.4492,
+          "map50": 0.3545,
+          "map50_95": 0.267
+        }
+      ],
+      "speed_ms": {
+        "preprocess": 0.63,
+        "inference": 1.88,
+        "loss": 0.0,
+        "postprocess": 1.63
+      }
+    }
+  },
+  "counting_benchmark": [
+    {
+      "model": "fine-tuned YOLOv8n",
+      "video": "detrac_MVI_39501_cloudy.mp4",
+      "weather": "cloudy",
+      "frames": 540,
+      "gt_unique_vehicles": 28,
+      "pred_unique_vehicles": 76,
+      "unique_abs_error": 48,
+      "unique_pct_error": 171.4,
+      "frame_count_mae": 1.733,
+      "pred_unique_by_class": {
+        "car": 65,
+        "bus": 8,
+        "truck": 3
+      },
+      "gt_unique_by_class": {
+        "bus": 5,
+        "car": 23
+      },
+      "end_to_end_fps": 40.9,
+      "avg_inference_ms": 13.56
+    },
+    {
+      "model": "fine-tuned YOLOv8n",
+      "video": "detrac_MVI_40774_night.mp4",
+      "weather": "night",
+      "frames": 950,
+      "gt_unique_vehicles": 17,
+      "pred_unique_vehicles": 28,
+      "unique_abs_error": 11,
+      "unique_pct_error": 64.7,
+      "frame_count_mae": 0.506,
+      "pred_unique_by_class": {
+        "car": 26,
+        "bus": 2
+      },
+      "gt_unique_by_class": {
+        "car": 15,
+        "bus": 1,
+        "truck": 1
+      },
+      "end_to_end_fps": 45.5,
+      "avg_inference_ms": 13.35
+    },
+    {
+      "model": "COCO YOLOv8n (baseline)",
+      "video": "detrac_MVI_39501_cloudy.mp4",
+      "weather": "cloudy",
+      "frames": 540,
+      "gt_unique_vehicles": 28,
+      "pred_unique_vehicles": 52,
+      "unique_abs_error": 24,
+      "unique_pct_error": 85.7,
+      "frame_count_mae": 3.254,
+      "pred_unique_by_class": {
+        "bus": 12,
+        "car": 39,
+        "truck": 1
+      },
+      "gt_unique_by_class": {
+        "bus": 5,
+        "car": 23
+      },
+      "end_to_end_fps": 43.0,
+      "avg_inference_ms": 13.47
+    },
+    {
+      "model": "COCO YOLOv8n (baseline)",
+      "video": "detrac_MVI_40774_night.mp4",
+      "weather": "night",
+      "frames": 950,
+      "gt_unique_vehicles": 17,
+      "pred_unique_vehicles": 32,
+      "unique_abs_error": 15,
+      "unique_pct_error": 88.2,
+      "frame_count_mae": 0.513,
+      "pred_unique_by_class": {
+        "car": 20,
+        "motorcycle": 5,
+        "truck": 3,
+        "bus": 4
+      },
+      "gt_unique_by_class": {
+        "car": 15,
+        "bus": 1,
+        "truck": 1
+      },
+      "end_to_end_fps": 44.4,
+      "avg_inference_ms": 13.99
+    }
+  ],
+  "notes": [
+    "All numbers are measured on held-out data (test split / held-out video sequences) on the machine listed under hardware.",
+    "UA-DETRAC labels van as its own class; here vans are merged into 'car'. The COCO baseline sometimes calls vans 'truck', which lowers its car/truck scores.",
+    "Motorcycle metrics come only from COCO images (no traffic-camera motorcycle data was available), so motorcycle performance on CCTV footage may be lower.",
+    "Unique-vehicle counts use ByteTrack tracks seen in >= 3 frames, excluding UA-DETRAC ignored regions (which have no ground truth)."
+  ],
+  "generated_at": "2026-12-06T13:52:43"
+}

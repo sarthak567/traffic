@@ -1,0 +1,31 @@
+# Python dependencies for the FastAPI backend (backend/app) and the ML scripts (ml/scripts).
+# Python 3.11+ (3.13 tested). Install from the repository root:
+#     .venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+#
+# setup.ps1 installs torch/torchvision first from the PyTorch index (CUDA or CPU,
+# see -Cpu) and then this file, so the torch requirement below is already met.
+# Versions are minimums that the code is known to work with, not exact pins.
+
+# --- Web API -----------------------------------------------------------------
+fastapi>=0.115          # routers, UploadFile/Form, static mounts, SPA fallback
+uvicorn[standard]>=0.30 # ASGI server: .venv\Scripts\python -m uvicorn backend.app.main:app
+python-multipart>=0.0.9 # multipart/form-data uploads (File/Form parameters)
+
+# --- Data --------------------------------------------------------------------
+SQLAlchemy>=2.0         # ORM models, SQLite and PostgreSQL
+pydantic>=2.7           # request/response schemas
+pydantic-settings>=2.3  # Settings from environment / .env (backend/app/config.py)
+psycopg[binary]>=3.1    # PostgreSQL driver used by DATABASE_URL=postgresql+psycopg://...
+
+# --- Computer vision / ML ----------------------------------------------------
+opencv-python>=4.9      # frame reading, drawing, video writing (mp4v)
+numpy>=1.26             # array maths in the analyzer
+ultralytics>=8.2        # YOLOv8 detection + ByteTrack tracking (model.track)
+torch>=2.2              # inference backend, CUDA detection
+torchvision>=0.17       # required by ultralytics
+imageio-ffmpeg>=0.5     # bundled FFmpeg for H.264 transcoding of annotated videos
+
+# --- Integrations / tooling --------------------------------------------------
+httpx>=0.27             # Supabase Storage REST calls (STORAGE_BACKEND=supabase)
+huggingface_hub>=0.23   # setup.ps1 downloads models/traffic_yolov8n.pt from the Hub
+pytest>=8.0             # backend/tests

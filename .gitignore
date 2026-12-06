@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+# Data, runs, media (large / regenerable)
+ml/datasets/
+ml/runs/
+ml/hf_release/
+storage/
+data/
+*.db
+sample_data/videos/*.mp4
+
+# Weights: base yolov8n is downloaded; fine-tuned weights are published on Hugging Face
+models/*.pt
+models/*.onnx
+
+# Secrets / local
+.env
+*.local
+.claude/settings.local.json
