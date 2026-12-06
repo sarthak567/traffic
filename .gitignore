@@ -17,8 +17,10 @@ data/
 *.db
 sample_data/videos/*.mp4
 
-# Weights: base yolov8n is downloaded; fine-tuned weights are published on Hugging Face
-models/*.pt
+# Weights: the base yolov8n.pt is downloaded on setup; the fine-tuned traffic model and
+# the training card are committed so the repository runs out of the box. It is also
+# published at https://huggingface.co/nikkuisgoodboy/traffic-yolov8n-vehicles
+models/yolov8n.pt
 models/*.onnx
 
 # Secrets / local

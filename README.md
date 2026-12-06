@@ -1,16 +1,68 @@
 # AI-Powered Intelligent Traffic Monitoring and Adaptive Signal Control System Using CNN
 
-A full-stack traffic-control lab. Upload a traffic video and a YOLOv8n detector plus
-ByteTrack turn it into per-approach vehicle counts, density/occupancy time series and
-alerts; replay those records — or an uploaded CSV scenario — through a deterministic
-adaptive signal controller that is benchmarked against fixed-time control; then watch
-the result in a 3D four-way intersection. Everything is stored in SQLite/PostgreSQL and
-served by a FastAPI backend to a React dashboard.
+**Video in → per-approach traffic records → adaptive signal plan → 3D replay.** A full-stack
+traffic-control lab: a fine-tuned YOLOv8n detector plus ByteTrack turn a traffic video into
+counts, density/occupancy time series and alerts; those records (or an uploaded CSV scenario)
+drive a deterministic adaptive signal controller benchmarked against a fixed-time plan; the
+result is replayed in a three.js four-way intersection.
 
-The CNN is a **YOLOv8n** detector fine-tuned on UA-DETRAC + a COCO motorcycle subset to
-the four classes `car`, `motorcycle`, `bus`, `truck`. The trained weights are published at
-<https://huggingface.co/nikkuisgoodboy/traffic-yolov8n-vehicles> (6.5 MB) and `setup.ps1` downloads
-them automatically.
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![YOLOv8n](https://img.shields.io/badge/YOLOv8n-fine--tuned-0ea5e9)
+![mAP@0.5](https://img.shields.io/badge/test%20mAP%400.5-0.6435-0ea5e9)
+![pytest](https://img.shields.io/badge/pytest-174%20passed-10b981)
+![Ultralytics](https://img.shields.io/badge/Ultralytics-8.4-111827)
+[![Weights](https://img.shields.io/badge/%F0%9F%A4%97%20weights-traffic--yolov8n--vehicles-ffd21e)](https://huggingface.co/nikkuisgoodboy/traffic-yolov8n-vehicles)
+
+| | |
+|---|---|
+| **Detector** | YOLOv8n (3.1 M parameters, 8.75 GFLOPs, 6.5 MB) fine-tuned to `car`, `motorcycle`, `bus`, `truck`; ByteTrack for IDs |
+| **Data** | UA-DETRAC surveillance frames + a COCO-2017 motorcycle subset; splits made **by sequence**, so no clip leaks between train and test |
+| **Measured** | test mAP@0.5 **0.6435** (COCO baseline 0.6000), 2.5 ms/image on an RTX 3060; counting error +39 % / +53 % on two held-out clips |
+| **Controller** | deterministic 1 s state machine: scores queue, density, occupancy and wait; min/max green, gap-out, pre-emption, starvation guard |
+| **Result** | −9.9 % to −48.9 % average wait vs a fixed-time plan on the same demand, safety checks pass, reproducible `decision_hash` |
+| **Stack** | FastAPI + SQLAlchemy (SQLite/PostgreSQL) · React 19 + Vite + Tailwind + react-three-fiber · 174 pytest tests · 46 simulation self-checks |
+
+The trained weights are committed as `models/traffic_yolov8n.pt` (6.5 MB) **and** published at
+**<https://huggingface.co/nikkuisgoodboy/traffic-yolov8n-vehicles>**; `setup.ps1` re-downloads them
+if they are missing.
+
+## Results at a glance
+
+Detection is measured on the held-out test split (1,156 images, 13,032 instances); the counting
+benchmark runs the shipped weights on two UA-DETRAC sequences the model never trained on.
+
+![Model comparison](docs/images/model_comparison.png)
+
+| test split | precision | recall | mAP@0.5 | mAP@0.5:0.95 |
+|---|---|---|---|---|
+| fine-tuned YOLOv8n | **0.837** | 0.553 | **0.6435** | **0.4522** |
+| COCO YOLOv8n (no fine-tuning) | 0.625 | **0.588** | 0.6000 | 0.4182 |
+
+The fine-tuned model wins on mAP and on `car`/`motorcycle`/`bus`, but `truck` is **worse** than the
+COCO baseline (0.251 vs 0.354): trucks are only 1.5 % of the training boxes. The chart, the
+per-class table and this caveat are generated from `models/model_card.json`, not typed by hand.
+
+![Controller comparison](docs/images/controller_comparison.png)
+
+The same four scenarios are replayed through the adaptive controller and through a fixed-time plan
+with identical cycle settings: average wait drops 41.1 % (`doc_example`), 9.9 % (`rush_hour`),
+11.7 % (`heavy_north_south`) and 48.9 % (`changing`). Worst-case wait is *higher* under adaptive
+control (140 s vs 110 s on `heavy_north_south`) — the controller trades tail latency for the average,
+which `docs/BENCHMARKS.md` reports rather than hides.
+
+Regenerate both charts from the stored measurements with `python scripts/make_docs_charts.py`.
+Full methodology, every number and every caveat: [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
+
+## Contents
+
+[What it does](#what-it-does) · [Features by page](#features-by-page) ·
+[Architecture](#architecture) · [Tech stack](#tech-stack) · [Repository layout](#repository-layout) ·
+[Quick start](#quick-start-on-windows) · [Configuration](#configuration) ·
+[ML pipeline](#machine-learning-pipeline) · [REST API](#rest-api) · [Sample data](#sample-data) ·
+[Testing](#testing-and-checks) · [Simulated vs measured](#what-is-simulated-vs-what-is-measured) ·
+[Documentation](#documentation)
 
 ## What it does
 
@@ -30,6 +82,43 @@ them automatically.
   plan so the two can be compared.
 - **3D replay.** The recorded run is replayed in a three.js intersection; the simulation never
   decides signals itself, it renders the stored decisions and signal history.
+
+End-to-end, one upload produces everything the later pages use:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Operator
+    participant UI as React dashboard
+    participant API as FastAPI
+    participant Q as Job worker (1 thread)
+    participant V as Video analyzer
+    participant DB as SQLite / PostgreSQL
+    participant C as Signal controller
+
+    U->>UI: drop traffic.mp4, pick zones/interval/conf
+    UI->>API: POST /api/analyze-video (multipart)
+    API->>DB: session = queued
+    API->>Q: enqueue job
+    API-->>UI: 202 {session_id}
+    loop while processing
+        UI->>API: GET /api/sessions/{id}
+        API-->>UI: progress %
+    end
+    Q->>V: read frames (OpenCV), detect + track
+    V->>V: zone per bottom-centre point, 5 s aggregation
+    V->>DB: measurements + alerts + summary
+    V->>V: annotated H.264, thumbnail, records CSV
+    UI->>API: GET /api/sessions/{id}/measurements
+    U->>UI: open /signal, pick the session
+    UI->>API: POST /api/signal-control (config, compare_baseline)
+    API->>C: replay records, 1 s steps
+    C->>DB: run + decisions + signal history + metrics
+    API-->>UI: decisions, metrics, baseline metrics
+    U->>UI: open /simulation/{run_id}
+    UI->>API: GET /api/signal-runs/{id}
+    Note over UI: three.js renders the stored run — it never decides a signal
+```
 
 ## Features by page
 
@@ -85,6 +174,27 @@ them automatically.
   states *why* the phase was chosen, extended, held or ended.
 - Adaptive-vs-fixed metrics with improvement percentages and the safety checks measured over
   every simulated second.
+
+The phase machine every decision comes from (min/max green, gap-out, pre-emption and the
+starvation guard all act on these transitions):
+
+```mermaid
+stateDiagram-v2
+    [*] --> Green
+    Green --> Green: extend · gap-out hold · pre-empt · starvation guard
+    Green --> Yellow: saturation, gap-out or max green reached (after min green)
+    Yellow --> AllRed: yellow, 3 s default
+    AllRed --> Green: all-red, 2 s default — next phase scored
+    note right of Green
+        every transition is a stored decision row with
+        decision_type and a plain-language reason
+    end note
+    note right of AllRed
+        the next direction maximises waiting + queue
+        + density + occupancy; a direction waiting
+        longer than max_wait (120 s) is forced in
+    end note
+```
 
 ### `/simulation` and `/simulation/:runId` 3D simulation
 
@@ -259,16 +369,19 @@ traffic-ai-system/
 │  └─ runs/                 Ultralytics train/eval runs (gitignored)
 ├─ models/
 │  ├─ yolov8n.pt            COCO-pretrained fallback detector
-│  ├─ traffic_yolov8n.pt    fine-tuned detector (downloaded by setup.ps1 or produced by train.py)
+│  ├─ traffic_yolov8n.pt    fine-tuned detector — committed, also mirrored on Hugging Face
 │  ├─ model_card.json       metrics written by evaluate.py
 │  └─ plots/                training/eval plots served at /static/model
-├─ scripts/seed_demo.py     optional demo data (scenarios + signal run + one video)
+├─ scripts/
+│  ├─ seed_demo.py          optional demo data (scenarios + signal run + one video)
+│  └─ make_docs_charts.py   regenerates the two charts above from the measured JSON
 ├─ database/schema.sql      PostgreSQL / Supabase DDL equivalent of models.py
 ├─ render.yaml               Render blueprint for the backend (docs/DEPLOYMENT.md)
 ├─ sample_data/
 │  ├─ scenarios/            seven generated scenario CSVs + README
 │  └─ videos/               two UA-DETRAC demo clips + ground_truth.json
-├─ docs/                    SPEC.md (the contract), ARCHITECTURE.md (diagrams)
+├─ docs/                    SPEC.md, ARCHITECTURE.md, BENCHMARKS.md (+ benchmarks.json),
+│                          DEPLOYMENT.md, DEMO.md, images/ (README charts)
 ├─ setup.ps1                one-time setup (venv, PyTorch, requirements, weights, npm)
 ├─ start.ps1                starts backend :8000 and frontend :5173, opens the browser
 ├─ storage/                 local object storage (gitignored), served at /media
@@ -409,9 +522,10 @@ Commands (from the repository root):
 .venv\Scripts\python ml\scripts\evaluate.py
 ```
 
-**No numbers are quoted in this README on purpose.** Detection and counting results are whatever
-`evaluate.py` measured on this machine, and they live in `models/model_card.json` (and therefore on
-the Model page and at `/api/model`). Weights and metrics are independent: `models/traffic_yolov8n.pt`
+**Every number in this README is copied from a measured artifact** — `models/model_card.json` and
+`docs/benchmarks.json`, written by `evaluate.py` and `benchmarks.py` on this machine — and
+`docs/BENCHMARKS.md` holds the methodology behind each one. Weights and metrics are independent:
+`models/traffic_yolov8n.pt`
 can exist while `model_card.json` does not — the Model page then says the detector is not trained
 yet and `/api/model` returns `{"trained": false}`. Motorcycle metrics come only from COCO images, so
 motorcycle accuracy on CCTV footage may be lower than the card suggests; the card also notes that
@@ -533,8 +647,9 @@ directly, e.g.:
 ## What is simulated vs what is measured
 
 This project is honest about which numbers come from a real detector and which come from a model.
-No accuracy, throughput or benchmark figure is claimed in this README: the measured ones live in
-`models/model_card.json`, which `ml/scripts/evaluate.py` writes from actual runs.
+The figures in [Results at a glance](#results-at-a-glance) are the measured ones from
+`models/model_card.json` and `docs/benchmarks.json`; the table below says, per quantity, where the
+number comes from and what it does not prove.
 
 | Quantity | Where it comes from | Caveat |
 |---|---|---|
