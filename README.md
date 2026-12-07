@@ -140,6 +140,17 @@ sequenceDiagram
 - Upload progress plus live processing progress (polling), and automatic navigation to the
   analysis page when the job finishes.
 
+### `/live` Live camera
+
+- Analyse a camera instead of a file: `0` for this computer's webcam, an `rtsp://`/`http://`
+  stream (phone IP-camera app), or a video path replayed as a fake camera.
+- Live annotated preview (boxes, track IDs, zones, counters), per-direction and per-class counts,
+  unique tracks and line crossings, refreshed about once a second.
+- Writes one measurement row per interval (1 s by default) while it runs, into
+  `traffic_measurements` under a normal session row with `params.live = true` — so the session
+  page, CSV download, signal controller and SQL all work on camera data unchanged.
+- Stop finalises the session (unique/moving/static vehicles, fps, duration) and links to it.
+
 ### `/sessions/:id` Analytics dashboard
 
 - Original video next to the annotated one (boxes with track ID, class and confidence, N/S/E/W
@@ -352,9 +363,9 @@ traffic-ai-system/
 │  │  ├─ schemas.py         request models
 │  │  ├─ serializers.py     API shapes
 │  │  ├─ crud.py            queries, id generation, measurement <-> record mapping
-│  │  ├─ routers/           system, sessions, records, scenarios, signal
-│  │  └─ services/          jobs, video_analyzer, scenario_io, scenario_generator,
-│  │                        signal_controller, storage, levels
+│  │  ├─ routers/           system, sessions, records, scenarios, signal, live
+│  │  └─ services/          jobs, video_analyzer, live_camera, scenario_io,
+│  │                        scenario_generator, signal_controller, storage, levels
 │  ├─ tests/                pytest tests (run from the repository root)
 │  └─ requirements.txt
 ├─ frontend/
@@ -548,6 +559,10 @@ All endpoints are JSON under `/api` unless noted. Errors use `{"detail": "messag
 | GET `/api/model` | Contents of `models/model_card.json` (or `{"trained": false}`) plus `plots: [{name, url}]` served at `/static/model/<file>`. |
 | GET `/api/dashboard` | Counts (sessions, completed sessions, measurements, scenarios, runs, alerts), vehicles and class totals, recent sessions/runs/alerts. |
 | POST `/api/analyze-video` (multipart) | Create a session and enqueue the job → 202 `{session_id, status}`. |
+| POST `/api/live/start` | Body `{source, interval_seconds?, conf?, imgsz?, mode?, count_line?}` → 201 with the session id and the first status; 409 if another camera is running, 422 if the source cannot be opened. |
+| GET `/api/live/status/{id}` | Running flag, fps, frames, current counts/classes/density, unique tracks and the last 30 per-second records. |
+| GET `/api/live/preview/{id}` | Newest annotated frame as `image/jpeg` (`Cache-Control: no-store`). |
+| POST `/api/live/stop/{id}` | Stop the thread, finalise the session row, return `{status, summary, snapshot}`. |
 | GET `/api/sessions` | Sessions, newest first, with summary fields. |
 | GET `/api/sessions/{id}` | Full session including summary, progress and media URLs. |
 | GET `/api/sessions/{id}/measurements` | Measurement objects for the session. |

@@ -203,6 +203,10 @@ Metrics: `avg_wait_s` (vehicle-weighted: for each green start, wait of each serv
 | GET `/api/model` | contents of `models/model_card.json` (or `{trained:false}`), plus `plots:[{name,url}]` from `models/plots` served at `/static/model/<file>` |
 | GET `/api/dashboard` | `{counts:{sessions,completed_sessions,measurements,scenarios,signal_runs,alerts}, vehicles_total, class_totals:{...}, recent_sessions:[...5], recent_runs:[...5], recent_alerts:[...10]}` |
 | POST `/api/analyze-video` (multipart) | create session, enqueue job → 202 `{session_id,status}` |
+| POST `/api/live/start` | body `{source, interval_seconds?=1, conf?=0.30, imgsz?=640, mode?="intersection", direction?, count_line?=0.55}` → 201 `{session_id, running, …, preview_url}`; `source` = camera index, `rtsp://`/`http://` URL or a video path (replayed). 422 when the source cannot be opened or is unknown, 409 when another live camera is running |
+| GET `/api/live/status/{id}` | `{session_id, running, error, fps, frames, elapsed_s, counts, total, class_counts, densities, congestion_status, unique_vehicles, line_crossings, recent:[…30 per-interval records]}`; 404 when the run is not in this process |
+| GET `/api/live/preview/{id}` | newest annotated frame, `image/jpeg`, `Cache-Control: no-store` |
+| POST `/api/live/stop/{id}` | stop + finalise the session (`status`, `summary`, `snapshot`); the session row stays with all its measurements |
 | GET `/api/sessions` | list (newest first) with summary fields |
 | GET `/api/sessions/{id}` | full session incl. summary, progress, urls |
 | GET `/api/sessions/{id}/measurements` | list of measurement objects (§9 shape) |

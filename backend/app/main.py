@@ -23,7 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from .config import PLOTS_DIR, REPO_ROOT, get_settings, resolve_device, resolve_model_path
 from .crud import InvalidInput, NotFound
 from .db import init_db
-from .routers import records, scenarios, sessions, signal, system
+from .routers import live, records, scenarios, sessions, signal, system
 from .services.jobs import fail_interrupted_jobs
 from .services.storage import get_storage
 
@@ -83,7 +83,7 @@ def create_app() -> FastAPI:
         expose_headers=["Content-Disposition"],
     )
 
-    for module in (system, sessions, records, scenarios, signal):
+    for module in (system, sessions, records, scenarios, signal, live):
         app.include_router(module.router, prefix=API_PREFIX)
 
     @app.exception_handler(NotFound)

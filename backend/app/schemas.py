@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class TrafficRecordIn(BaseModel):
@@ -36,6 +36,24 @@ class CombineScenarioIn(BaseModel):
     south_session_id: str | None = None
     east_session_id: str | None = None
     west_session_id: str | None = None
+
+
+class LiveStartIn(BaseModel):
+    """Start a live camera run (webcam index, RTSP/HTTP stream, or a replay file)."""
+
+    source: str = Field(default="0", description="camera index, rtsp:// or http:// URL, or a video file path")
+    interval_seconds: float = Field(default=1.0, gt=0, le=600)
+    conf: float = Field(default=0.30, ge=0.01, le=0.95)
+    imgsz: int = Field(default=640, ge=160, le=1920)
+    mode: str = Field(default="intersection", pattern="^(intersection|single_approach)$")
+    direction: str | None = Field(default=None, pattern="^(north|south|east|west)$")
+    count_line: float = Field(default=0.55, ge=0.05, le=0.95)
+
+    @model_validator(mode="after")
+    def _direction_required(self) -> "LiveStartIn":
+        if self.mode == "single_approach" and not self.direction:
+            raise ValueError("single_approach mode requires a direction")
+        return self
 
 
 class SignalControlIn(BaseModel):

@@ -40,6 +40,20 @@ Useful fallbacks: `.\start.ps1` needs the venv and `frontend\node_modules`; the 
   the pipeline while it runs.
 - When it completes the page opens the session automatically.
 
+### Live camera instead of a file — `/live` (1 min, optional)
+
+- Source `0` = the computer's webcam, `rtsp://…` = a phone IP-camera app, or the path of a clip to
+  replay. Pick the interval (1 s writes one database row per second) and press **Start camera**.
+- The preview shows boxes, track IDs, the four zones and the live counters; the right-hand table is
+  the last 30 seconds, i.e. exactly the rows being written to `traffic_measurements`.
+- **Say:** "this is the same detector and the same table as the uploaded video — the only difference
+  is that frames arrive from a camera, so `/api/live/status` shows fps instead of progress."
+- Point the camera at traffic (window, road, or a phone walking a car past it) before the review; a
+  room with no vehicles legitimately reports 0. Stop it and open the session to show the stored
+  per-second rows.
+- If the demo machine has no camera, use a file: `source = sample_data/videos/detrac_MVI_39501_cloudy.mp4`
+  replays the clip at native speed through the identical code path.
+
 ## 3. Session analytics — `/sessions/<id>` (2 min)
 
 - Original vs annotated video: boxes with track IDs, classes, confidence, the four approach zones,

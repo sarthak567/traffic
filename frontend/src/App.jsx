@@ -7,6 +7,7 @@ import { PageSkeleton } from './components/ui'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const MonitorPage = lazy(() => import('./pages/MonitorPage'))
+const LivePage = lazy(() => import('./pages/LivePage'))
 const SessionPage = lazy(() => import('./pages/SessionPage'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const ScenariosPage = lazy(() => import('./pages/ScenariosPage'))
@@ -34,6 +35,7 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Page><DashboardPage /></Page>} />
             <Route path="monitor" element={<Page><MonitorPage /></Page>} />
+          <Route path="live" element={<Page><LivePage /></Page>} />
             <Route path="sessions/:id" element={<Page><SessionPage /></Page>} />
             <Route path="history" element={<Page><HistoryPage /></Page>} />
             <Route path="scenarios" element={<Page><ScenariosPage /></Page>} />

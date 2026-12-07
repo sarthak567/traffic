@@ -179,3 +179,9 @@ export const getSourceMeasurements = (kind, id, opts) =>
 export const sourceCsvUrl = (kind, id) => (kind === 'session' ? sessionCsvUrl(id) : scenarioCsvUrl(id))
 
 export default api
+
+// ---- live camera ---------------------------------------------------------
+export const startLive = (body) => api.post('/api/live/start', body)
+export const liveStatus = (sessionId) => api.get(`/api/live/status/${sessionId}`)
+export const stopLive = (sessionId) => api.post(`/api/live/stop/${sessionId}`)
+export const livePreviewUrl = (sessionId) => apiUrl(`/api/live/preview/${sessionId}`)

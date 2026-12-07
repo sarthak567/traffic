@@ -32,6 +32,7 @@ const NAV = [
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
       { to: '/monitor', label: 'Video monitoring', icon: Cctv },
+      { to: '/live', label: 'Live camera', icon: Cctv },
       { to: '/history', label: 'Traffic history', icon: ChartLine },
       { to: '/scenarios', label: 'Scenarios', icon: FileSpreadsheet },
     ],
@@ -53,6 +54,7 @@ const NAV = [
 const TITLES = [
   ['/sessions/', 'Session analytics'],
   ['/monitor', 'Video monitoring'],
+  ['/live', 'Live camera'],
   ['/history', 'Traffic history'],
   ['/scenarios', 'Scenarios'],
   ['/signal-history', 'Signal history'],
