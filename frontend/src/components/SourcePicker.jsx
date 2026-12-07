@@ -1,7 +1,7 @@
 import { Cctv, FileSpreadsheet } from 'lucide-react'
 import { Field, Segmented, Select } from './ui'
-import { fmtShortDateTime, humanize } from '../lib/format'
-import { scenarioName, sessionName } from '../lib/data'
+import { fmtShortDateTime } from '../lib/format'
+import { scenarioName, scenarioSourceLabel, sessionName } from '../lib/data'
 
 /** Usable sources: completed sessions and non-invalid scenarios. */
 export function usableSessions(sessions = []) {
@@ -18,7 +18,7 @@ export function sourceLabel(kind, item) {
     return `${sessionName(item)} (${fmtShortDateTime(item.created_at)}${dir})`
   }
   const n = item.record_count !== undefined ? `, ${item.record_count} records` : ''
-  return `${scenarioName(item)} (${humanize(item.source_type || 'scenario')}${n})`
+  return `${scenarioName(item)} (${scenarioSourceLabel(item)}${n})`
 }
 
 /**

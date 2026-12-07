@@ -5,7 +5,7 @@ import { Box, ChartGantt, Cctv, FileSpreadsheet, RefreshCw, Trash2 } from 'lucid
 import { deleteSignalRun, getSignalRun, listSignalRuns } from '../lib/api'
 import { useApi, useDocumentTitle } from '../lib/hooks'
 import { fmtAuto, fmtDateTime, fmtRelative, fmtSignedPct, fmtTime, humanize } from '../lib/format'
-import { normalizeRun } from '../lib/data'
+import { normalizeRun, sourceTypeLabel } from '../lib/data'
 import DecisionsTable from '../components/DecisionsTable'
 import SignalGantt from '../components/SignalGantt'
 import { MetricsComparison, RunStats, SafetyChecks } from '../components/SignalMetrics'
@@ -130,7 +130,7 @@ function RunDetail({ runId, onDeleted }) {
         <KeyValues
           cols={4}
           items={[
-            ['Source', run.source_type === 'video_generated' ? 'Video session' : 'Scenario file'],
+            ['Source', sourceTypeLabel(run.source_type || 'scenario')],
             ['Mode', humanize(run.mode || cfg.mode || 'adaptive')],
             ['Phase plan', humanize(cfg.phase_plan || 'four_phase')],
             ['Period', `${fmtTime(result.start || run.start_ts)} to ${fmtTime(result.end || run.end_ts)}`],

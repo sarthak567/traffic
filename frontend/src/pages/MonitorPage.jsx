@@ -21,15 +21,26 @@ import {
   Panel,
   ProgressBar,
   Segmented,
+  Select,
   SkeletonRows,
   StatusBadge,
 } from '../components/ui'
 
 const VIDEO_EXT = ['.mp4', '.avi', '.mov', '.mkv', '.webm']
+// One-minute clips are six 10-second intervals: 10 s is the project default.
+const INTERVAL_OPTIONS = [
+  { value: 1, label: '1 s — one row per second' },
+  { value: 2, label: '2 s' },
+  { value: 5, label: '5 s' },
+  { value: 10, label: '10 s — six rows per minute (default)' },
+  { value: 15, label: '15 s — four rows per minute' },
+  { value: 30, label: '30 s — two rows per minute' },
+  { value: 60, label: '60 s — one row per minute' },
+]
 const DEFAULTS = {
   mode: 'intersection',
   direction: 'north',
-  interval_seconds: 5,
+  interval_seconds: 10,
   conf: 0.3,
   frame_stride: 1,
   imgsz: 0,
@@ -197,7 +208,7 @@ export default function MonitorPage() {
     <div className="space-y-6">
       <PageHeader
         title="Video monitoring"
-        description="Upload junction footage. The CNN detects and tracks every vehicle, counts it per approach and interval, and stores the results as time-series records."
+        description="Upload junction footage. The CNN detects and tracks every vehicle, counts it per approach and interval, and stores the results as time-series records. Every number comes from the uploaded video — nothing is simulated."
       />
 
       <div className="grid gap-6 xl:grid-cols-12">
@@ -252,8 +263,19 @@ export default function MonitorPage() {
             </div>
 
             <div className="grid gap-5 sm:grid-cols-3">
-              <Field label="Interval (s)" htmlFor="interval" hint="One record per interval of video time." error={validation.interval_seconds}>
-                <Input id="interval" type="number" min="1" step="1" value={form.interval_seconds} onChange={(e) => set('interval_seconds', e.target.value)} />
+              <Field
+                label="Interval (s)"
+                htmlFor="interval"
+                hint="One record per interval of video time. 10 s gives six rows for a one-minute clip; 1 s gives 60."
+                error={validation.interval_seconds}
+              >
+                <Select id="interval" value={String(form.interval_seconds)} onChange={(e) => set('interval_seconds', e.target.value)} disabled={uploading}>
+                  {INTERVAL_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
               </Field>
               <Field label="Confidence" htmlFor="conf" hint="Minimum detection score." error={validation.conf}>
                 <Input id="conf" type="number" min="0.05" max="0.95" step="0.05" value={form.conf} onChange={(e) => set('conf', e.target.value)} />
@@ -398,7 +420,7 @@ export default function MonitorPage() {
 
       <Panel
         title="Video sessions"
-        subtitle="Newest first. Select a session to open its analytics."
+        subtitle="Newest first. Counts come from the uploaded video. Select a session to open its analytics."
         actions={<Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => sessionsState.reload()}>Refresh</Button>}
         bodyClassName="px-3 py-2"
       >

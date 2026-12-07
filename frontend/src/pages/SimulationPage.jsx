@@ -84,9 +84,9 @@ const SOURCE_LABELS = {
   video_generated: 'Video session',
   session: 'Video session',
   scenario: 'Scenario file',
-  generated: 'Generated scenario',
-  manual: 'Manual scenario',
-  combined: 'Combined scenario',
+  generated: 'Synthetic scenario',
+  manual: 'Uploaded scenario',
+  combined: 'Combined videos',
   api: 'API records',
 }
 

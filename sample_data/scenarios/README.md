@@ -6,6 +6,10 @@ own generator (`backend/app/services/scenario_generator.py`) and serialised by
 `records_to_csv()` from `backend/app/services/scenario_io.py` — the exact code
 path behind `POST /api/scenarios/generate`. Nothing here is hand-typed.
 
+> `pair/` holds a different kind of fixture: two **hand-written** files
+> (`horizontal_traffic.csv`, `vertical_traffic.csv`) for the two-file mode, copied from the example
+> table of the project document. They are not generator output; see `pair/README.md`.
+
 All seven files share the same parameters:
 
 | parameter | value |

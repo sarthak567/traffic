@@ -13,6 +13,7 @@ import {
 import { getDashboard } from '../lib/api'
 import { useApi, useDocumentTitle } from '../lib/hooks'
 import { fmtAuto, fmtRelative, fmtSignedPct, fmtTime, humanize } from '../lib/format'
+import { sourceTypeLabel } from '../lib/data'
 import { directionLabel, DIRECTION_COLORS } from '../lib/theme'
 import { asList } from '../lib/api'
 import { useHealth } from '../components/Layout'
@@ -54,7 +55,7 @@ function RunRow({ r }) {
         </Link>
         <div className="flex flex-wrap gap-x-3 text-[0.78rem] text-muted">
           <span>{humanize(r.mode || 'adaptive')}</span>
-          <span>{r.source_type === 'video_generated' ? 'Video session' : 'Scenario file'}</span>
+          <span>{sourceTypeLabel(r.source_type || 'scenario')}</span>
           {r.num_decisions !== undefined && <span>{fmtAuto(r.num_decisions)} decisions</span>}
           <span className="text-faint">{fmtRelative(r.created_at)}</span>
         </div>
@@ -127,8 +128,8 @@ export default function DashboardPage() {
           hint={data ? `${fmtAuto(counts.completed_sessions ?? 0)} completed` : ' '}
         />
         <Kpi label="Vehicles counted" icon={Car} value={num(data?.vehicles_total)} hint="Unique tracked IDs" loading={loadingInitial} />
-        <Kpi label="Measurements" icon={Database} value={num(counts.measurements)} hint="Time-series records" loading={loadingInitial} />
-        <Kpi label="Scenarios" icon={FileSpreadsheet} value={num(counts.scenarios)} hint="Uploaded, generated, combined" loading={loadingInitial} />
+        <Kpi label="Measurements" icon={Database} value={num(counts.measurements)} hint="Time-series records, synthetic inputs included" loading={loadingInitial} />
+        <Kpi label="Scenarios" icon={FileSpreadsheet} value={num(counts.scenarios)} hint="Uploaded, paired and synthetic inputs" loading={loadingInitial} />
         <Kpi label="Signal runs" icon={ListOrdered} value={num(counts.signal_runs)} hint="Saved controller executions" loading={loadingInitial} />
         <Kpi
           label="Alerts"
@@ -179,7 +180,7 @@ export default function DashboardPage() {
           <Panel title="Quick actions">
             <div className="grid gap-2.5 sm:grid-cols-2">
               <QuickAction to="/monitor" icon={Upload} title="Analyse a video" text="Upload footage for detection and counting" />
-              <QuickAction to="/scenarios" icon={FileSpreadsheet} title="Load a scenario" text="Upload TXT/CSV or generate test traffic" />
+              <QuickAction to="/scenarios" icon={FileSpreadsheet} title="Load a scenario" text="Upload CSV, pair two roads, or generate synthetic input" />
               <QuickAction to="/signal" icon={TrafficLightIcon} title="Run adaptive control" text="Compare against fixed-time signals" />
               <QuickAction
                 to={runs[0] ? `/simulation/${runs[0].run_id}` : '/simulation'}

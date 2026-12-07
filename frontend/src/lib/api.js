@@ -166,6 +166,15 @@ export const getScenarioPresets = async (opts) =>
   asList(await api.get('/api/scenarios/presets', opts), 'presets')
 export const combineScenarios = (body) => api.post('/api/scenarios/combine', body)
 
+/**
+ * Pair two per-road files into one junction scenario.
+ * FormData fields: horizontal (East–West road), vertical (North–South road), scenario_name (optional).
+ * Returns { scenario, validation, preview, merged } — the upload envelope plus
+ * merged: {records, start_ts, end_ts, matched_timestamps, missing}.
+ */
+export const pairScenarios = (formData, onProgress) =>
+  upload('/api/scenarios/pair', formData, { onProgress })
+
 export const getSignalDefaults = (opts) => api.get('/api/signal-control/defaults', opts)
 export const runSignalControl = (body) =>
   api.post('/api/signal-control', { compare_baseline: true, save: true, ...body })

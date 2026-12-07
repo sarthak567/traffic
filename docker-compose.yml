@@ -1,0 +1,33 @@
+# PostgreSQL for the traffic-control backend (spec §6: "preferably PostgreSQL").
+#
+#   docker compose up -d db
+#   set DATABASE_URL=postgresql+psycopg://traffic:traffic@localhost:5432/traffic
+#   .venv\Scripts\python.exe -m uvicorn backend.app.main:app --port 8000
+#
+# The schema is created automatically on startup (Base.metadata.create_all); the same
+# DDL is in database/schema.sql if you prefer to apply it yourself:
+#   docker compose exec -T db psql -U traffic -d traffic < database/schema.sql
+#
+# SQLite stays the zero-setup default: with no DATABASE_URL the backend writes
+# data/traffic.db and nothing here is needed.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: traffic-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: traffic
+      POSTGRES_PASSWORD: traffic
+      POSTGRES_DB: traffic
+    ports:
+      - "5432:5432"
+    volumes:
+      - traffic-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traffic -d traffic"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  traffic-pgdata:

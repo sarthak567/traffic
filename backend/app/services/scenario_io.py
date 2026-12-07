@@ -41,6 +41,9 @@ DIRECTION_VALUES: dict[str, str] = {
     alias: d for d in DIRECTIONS for alias in (d, d[0], f"{d[0]}b", f"{d}bound")
 }
 TIMESTAMP_ALIASES = {"timestamp", "time", "ts", "datetime", "date_time"}
+# Two-file scenarios: one file per road, joined on the shared timestamps.
+PAIR_ROADS: dict[str, tuple[str, str]] = {"horizontal": ("east", "west"), "vertical": ("north", "south")}
+SINGLE_COUNT_ALIASES = {"count", "total", "vehicles", "vehicle_count", "traffic_count", "value", "amount"}
 LONG_DIRECTION_ALIASES = {"direction", "dir", "approach"}
 LONG_COUNT_ALIASES = {"count", "vehicles", "vehicle_count", "value"}
 LONG_DENSITY_ALIASES = {"density", "level"}
@@ -90,6 +93,14 @@ class ValidationReport:
             return "invalid"
         return "valid_with_warnings" if self.warnings else "valid"
 
+    def extend(self, other: ValidationReport) -> None:
+        """Copy the messages of another report into this one (one report per request)."""
+        self.errors.extend(other.errors)
+        self.warnings.extend(other.warnings)
+        self.info.extend(other.info)
+        self._extra_errors += other._extra_errors
+        self._extra_warnings += other._extra_warnings
+
     def to_dict(self) -> dict[str, Any]:
         errors, warnings = list(self.errors), list(self.warnings)
         if self._extra_errors:
@@ -119,6 +130,26 @@ class ParseResult:
     @property
     def status(self) -> str:
         return self.report.status
+
+
+@dataclass
+class RoadFileResult:
+    """One file of a two-file scenario: only the directions of that road are kept."""
+
+    road: str  # "horizontal" | "vertical"
+    counts: dict[datetime, dict[str, int]]  # timestamp -> {direction: count}
+    report: ValidationReport = field(default_factory=ValidationReport)
+    layout: str | None = None  # "wide" | "positional" | "single-count"
+
+
+@dataclass
+class PairMergeResult:
+    """Horizontal + vertical file joined on the timestamps they have in common."""
+
+    records: list[ScenarioRecord]
+    report: ValidationReport
+    matched: int = 0  # timestamps present in both files
+    missing: int = 0  # timestamps present in only one file (skipped by the inner join)
 
 
 # ---------------------------------------------------------------------------
@@ -332,6 +363,206 @@ def parse_api_records(items: Iterable[Mapping[str, Any]], base_time: datetime | 
     return ParseResult(_finalize(records, report), report, "json")
 
 
+def parse_road_file(
+    data: bytes, *, road: str, base_time: datetime | None = None, today: date | None = None
+) -> RoadFileResult:
+    """Parse one file of a two-file scenario: horizontal = east/west, vertical = north/south.
+
+    Deliberately tolerant, because these files are often hand-written in a spreadsheet:
+    comma/semicolon/tab (or pipe/whitespace) delimiters, an optional header row, the
+    direction columns of that road (`east` and/or `west`, `north` and/or `south`) or a
+    single `count`/`total` column meaning "the count of this road". A single count is
+    stored in the first direction of the road and the opposite direction stays 0 —
+    splitting it would invent values. Columns of the other road are ignored, density
+    and occupancy columns are ignored too (levels are derived from the merged counts).
+    """
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = data.decode("latin-1")
+    first, second = PAIR_ROADS[road]
+    report = ValidationReport()
+    rows = [
+        (number, line)
+        for number, line in enumerate(text.splitlines(), start=1)
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
+    if not rows:
+        report.error(f"The {road} file is empty: a timestamp column and at least one data row are required")
+        return RoadFileResult(road, {}, report)
+
+    header_no, header_line = rows[0]
+    delimiter = _detect_delimiter(header_line)
+    cells_in_header = _split(header_line, delimiter)
+    header = [_normalize_header(cell) for cell in cells_in_header]
+    if not any(name in TIMESTAMP_ALIASES for name in header) and _is_timestamp_cell(cells_in_header[0]):
+        # No header row: the columns are positional.
+        if len(header) == 2:
+            header = ["timestamp", "count"]
+        elif len(header) == 3:
+            header = ["timestamp", first, second]
+        else:
+            report.error(
+                f"No header row and {len(header)} columns in the {road} file; expected "
+                f"'timestamp,count' or 'timestamp,{first},{second}'"
+            )
+            return RoadFileResult(road, {}, report)
+        data_rows = rows
+    else:
+        data_rows = rows[1:]
+
+    cols: dict[str, int] = {}
+    single: int | None = None
+    ts_index: int | None = None
+    for index, name in enumerate(header):
+        if name in TIMESTAMP_ALIASES:
+            if ts_index is not None:
+                report.error(f"Column '{name}' duplicates column '{header[ts_index]}'", header_no, name)
+            else:
+                ts_index = index
+        elif name in COUNT_ALIASES and COUNT_ALIASES[name] in (first, second):
+            direction = COUNT_ALIASES[name]
+            if direction in cols:
+                report.error(f"Column '{name}' duplicates column '{header[cols[direction]]}'", header_no, name)
+            else:
+                cols[direction] = index
+        elif name in SINGLE_COUNT_ALIASES:
+            if single is not None:
+                report.error(f"Column '{name}' duplicates column '{header[single]}'", header_no, name)
+            else:
+                single = index
+        elif name in COUNT_ALIASES:
+            report.warning(
+                f"Column '{name}' is not part of the {road} road; ignored", header_no, name
+            )
+        elif name in LONG_DIRECTION_ALIASES:
+            report.error(
+                f"Column '{name}' needs a long layout, which the two-file upload does not support", header_no, name
+            )
+        elif _suffix_direction(name, ("density", "level")) is not None:
+            report.info.append(f"Column '{name}' ignored: density levels are derived from the merged counts")
+        elif _suffix_direction(name, ("occupancy", "occ")) is not None:
+            report.info.append(f"Column '{name}' ignored: occupancy is unknown in a two-file scenario")
+        elif _suffix_direction(name, ("wait", "waiting", "wait_time")) is not None:
+            report.warning(f"Column '{name}' ignored: waiting time is computed by the controller", header_no, name)
+        elif name in IGNORED_SILENTLY:
+            report.info.append(f"Column '{name}' ignored (recomputed from the counts)")
+        else:
+            report.warning(f"Unknown column '{name}' ignored", header_no, name)
+
+    if report.errors:
+        return RoadFileResult(road, {}, report)
+    if ts_index is None:
+        report.error(
+            f"Missing timestamp column in the {road} file (accepted names: timestamp, time, ts, datetime)", header_no
+        )
+        return RoadFileResult(road, {}, report)
+    if not cols and single is None:
+        report.error(
+            f"No {first} or {second} column in the {road} file "
+            f"(or a single count/total column holding the {road} count)",
+            header_no,
+        )
+        return RoadFileResult(road, {}, report)
+    if cols and single is not None:
+        report.warning(
+            f"Column '{header[single]}' ignored: the {first}/{second} columns take precedence",
+            header_no, header[single],
+        )
+        single = None
+    if single is not None:
+        report.warning(
+            f"Single count column '{header[single]}': values are stored as {first}, {second} stays 0",
+            header_no, header[single],
+        )
+    if cols:
+        for direction in (first, second):
+            if direction not in cols:
+                report.warning(f"No {direction} column in the {road} file; {direction} is 0 in every merged record",
+                               header_no)
+    layout = "wide" if cols else "single-count"
+
+    cells = _CellParser(report, base_time, today)
+    counts: dict[datetime, dict[str, int]] = {}
+    first_row: dict[datetime, int] = {}
+    ordered = True
+    previous: datetime | None = None
+    for line_no, line in data_rows:
+        fields = _row_fields(line_no, line, delimiter, header, ts_index, report)
+        if fields is None:
+            continue
+        before = report.error_count
+        ts = cells.timestamp(fields[ts_index], line_no, header[ts_index])
+        values: dict[str, int] = {}
+        for direction, index in cols.items():
+            value = cells.count(fields[index], line_no, header[index])
+            if value is not None:
+                values[direction] = value
+        if single is not None:
+            value = cells.count(fields[single], line_no, header[single])
+            if value is not None:
+                values[first] = value
+        if ts is None or report.error_count != before:
+            continue
+        if ts in counts:
+            report.error(
+                f"Duplicate timestamp {ts.isoformat()} in the {road} file (first on row {first_row[ts]})",
+                line_no, "timestamp",
+            )
+            continue
+        if previous is not None and ts < previous:
+            ordered = False
+        previous = ts
+        counts[ts] = values
+        first_row[ts] = line_no
+    if cells.ts_kind:
+        report.info.append(f"{road.capitalize()} timestamps: {_KIND_TEXT[cells.ts_kind]}")
+    if not ordered:
+        report.warning(f"Rows in the {road} file are not in time order; merged records are sorted by timestamp")
+    if not counts and not report.errors:
+        report.error(f"No data rows found in the {road} file")
+    return RoadFileResult(road, dict(sorted(counts.items())), report, layout)
+
+
+def merge_road_files(horizontal: RoadFileResult, vertical: RoadFileResult) -> PairMergeResult:
+    """Inner-join the two files on the exact timestamp; no value is ever invented.
+
+    Only timestamps present in both files become records; every other timestamp is
+    counted in `missing` and reported as a warning. Densities are derived from the
+    merged counts with `level_from_count` (§6); occupancy stays unknown.
+    """
+    report = ValidationReport()
+    report.extend(horizontal.report)
+    report.extend(vertical.report)
+    shared = sorted(set(horizontal.counts) & set(vertical.counts))
+    missing = len(set(horizontal.counts) ^ set(vertical.counts))
+    if not shared:
+        report.error("No timestamp appears in both files")
+        return PairMergeResult([], report, 0, missing)
+    if len(shared) > MAX_ROWS:
+        report.error(f"Too many merged records: {len(shared)} (maximum {MAX_ROWS})")
+        return PairMergeResult([], report, 0, missing)
+
+    records: list[ScenarioRecord] = []
+    for index, ts in enumerate(shared, start=1):
+        values = {**horizontal.counts[ts], **vertical.counts[ts]}
+        counts = {d: values.get(d, 0) for d in DIRECTIONS}
+        records.append(
+            ScenarioRecord(
+                timestamp=ts,
+                counts=counts,
+                densities={d: level_from_count(counts[d]) for d in DIRECTIONS},
+                occupancy=dict.fromkeys(DIRECTIONS),
+                row=index,
+            )
+        )
+    if missing:
+        report.warning(
+            f"{missing} timestamp(s) appear in only one file and were skipped (inner join on the timestamp)"
+        )
+    return PairMergeResult(_finalize(records, report), report, len(shared), missing)
+
+
 def records_to_csv(records: Iterable[Mapping[str, Any]]) -> str:
     """Write records (timestamp, counts, densities[, occupancy]) in the wide format of spec §5."""
     rows = list(records)
@@ -401,6 +632,25 @@ def _split(line: str, delimiter: str | None) -> list[str]:
 
 def _normalize_header(name: str) -> str:
     return re.sub(r"[\s\-]+", "_", name.strip().strip('"\'').lower())
+
+
+def _is_timestamp_cell(value: str) -> bool:
+    """True when a cell already holds a timestamp: used to detect a missing header row."""
+    text = value.strip().strip('"')
+    if not text:
+        return False
+    if _TIME_OF_DAY.fullmatch(text):
+        return True
+    try:
+        float(text)  # plain second offset
+        return True
+    except ValueError:
+        pass
+    try:
+        datetime.fromisoformat(text.replace("/", "-").replace("Z", "+00:00"))
+        return True
+    except ValueError:
+        return False
 
 
 def _suffix_direction(name: str, suffixes: tuple[str, ...]) -> str | None:

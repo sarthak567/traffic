@@ -8,8 +8,9 @@ the model metrics); regenerate it with
 .venv\Scripts\python.exe ml\scripts\benchmarks.py
 ```
 
-Nothing here is a claim about a real intersection: the controller numbers are a simulation of the
-recorded demand, and the detector numbers are measured on held-out datasets.
+Nothing here is a claim about a real intersection: the controller numbers replay **generated**
+demand (the seeded presets in `sample_data/scenarios`, reproducible from the preset name and seed),
+and the detector numbers are measured on held-out datasets and on the demo clips.
 
 ## Environment
 
@@ -72,7 +73,7 @@ with more truck data.
 |---|---|
 | Inference on the test split (batch 16, GPU, NMS excluded) | 2.5 ms / image (`metrics.test.speed_ms`) |
 | Detection + ByteTrack on the two demo clips (960×540) | 37–42 fps end-to-end, ~14 ms/frame inference |
-| Video pipeline on a 21.6 s / 540-frame clip | 21.6 s wall clock, 25.0 fps end-to-end including annotation + H.264 encode (measured through the API) |
+| Video pipeline on a 21.6 s / 540-frame clip | 23.48 s processing at 23.0 fps including annotation, plus 1.25 s H.264 transcode (session `summary.processing_seconds` / `processing_fps` / `transcode_seconds`) |
 
 Image size trade-off (same weights, validation split): at `imgsz=640` mAP@0.5 is 0.7128 and inference
 2.47 ms/image; at `imgsz=800` mAP@0.5 is 0.7181 (+0.0053) and inference 3.06 ms/image (+24 %).

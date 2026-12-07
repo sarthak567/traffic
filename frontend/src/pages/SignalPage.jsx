@@ -102,6 +102,8 @@ const GROUPS = [
   },
 ]
 const KNOWN = new Set(['mode', 'phase_plan', 'step', ...GROUPS.flatMap((g) => g.fields.map((f) => f[0]))])
+// Phase plans the controller understands; a link can preselect one (?phase_plan=two_phase).
+const PHASE_PLANS = ['four_phase', 'two_phase']
 
 function parseDefaults(d) {
   if (!d || typeof d !== 'object') return null
@@ -467,6 +469,8 @@ export default function SignalPage() {
   useDocumentTitle('Adaptive signal control')
   const [params, setParams] = useSearchParams()
   const runParam = params.get('run')
+  const phasePlanParam = params.get('phase_plan')
+  const phasePlanFromUrl = PHASE_PLANS.includes(phasePlanParam) ? phasePlanParam : null
   const toast = useToast()
 
   const sessionsState = useApi(() => listSessions(), [])
@@ -482,7 +486,12 @@ export default function SignalPage() {
     return kind && id ? { kind: kind === 'session' ? 'session' : 'scenario', id } : { kind: 'scenario', id: '' }
   })
   const [config, setConfig] = useState(null)
-  const cfg = config || defaults
+  // ?phase_plan= preselects the plan (the paired EW/NS scenario links to the two-phase plan)
+  // until the user edits a field or a saved run supplies its own config.
+  const cfg = useMemo(() => {
+    if (config) return config
+    return phasePlanFromUrl ? { ...defaults, phase_plan: phasePlanFromUrl } : defaults
+  }, [config, defaults, phasePlanFromUrl])
 
   const [result, setResult] = useState(null)
   const [running, setRunning] = useState(false)
@@ -535,6 +544,8 @@ export default function SignalPage() {
         await runSignalControl({ source_type: source.kind, source_id: source.id, config: body, compare_baseline: true, save: true }),
       )
       setResult(res)
+      // Keep the settings that were used, so dropping ?phase_plan from the URL keeps the plan shown.
+      setConfig(cfg)
       if (res.runId) setParams({ run: res.runId }, { replace: true })
       toast.success(
         `${fmtAuto(res.decisions?.length ?? 0)} decisions saved${res.runId ? ` as run ${res.runId}` : ''}. Results are below.`,
@@ -596,7 +607,19 @@ export default function SignalPage() {
               <Button variant="go" size="lg" icon={Play} onClick={run} loading={running} disabled={!source.id || Object.keys(numericErrors).length > 0}>
                 {running ? 'Running controller' : 'Run controller'}
               </Button>
-              <Button variant="ghost" icon={RotateCcw} onClick={() => setConfig(null)} disabled={!config}>
+              <Button
+                variant="ghost"
+                icon={RotateCcw}
+                onClick={() => {
+                  setConfig(null)
+                  if (phasePlanFromUrl) {
+                    const next = new URLSearchParams(params)
+                    next.delete('phase_plan')
+                    setParams(next, { replace: true })
+                  }
+                }}
+                disabled={!config}
+              >
                 Reset to defaults
               </Button>
             </div>

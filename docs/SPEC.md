@@ -68,7 +68,7 @@ Inputs (multipart form on `POST /api/analyze-video`):
 - `file` (mp4/avi/mov/mkv/webm)
 - `mode`: `intersection` (default) | `single_approach`
 - `direction`: north|south|east|west — required for `single_approach`
-- `interval_seconds`: default 5 (measurement interval, video time)
+- `interval_seconds`: default 10 (measurement interval, video time; a one-minute video gives six rows)
 - `conf`: default 0.30; `imgsz`: default 640; `frame_stride`: default 1 (process every Nth frame; tracker still fine)
 - `start_time`: ISO datetime of recording start; default = upload time (seconds precision). Record timestamp = start_time + video offset.
 - `zones`: optional JSON `{ "north": [[x,y],...], ... }` normalized polygons (0..1). Defaults:
@@ -216,6 +216,7 @@ Metrics: `avg_wait_s` (vehicle-weighted: for each green start, wait of each serv
 | POST `/api/traffic-records` | body `{scenario_name, source_type?:"api", records:[{timestamp, traffic_counts:{north,...}, traffic_density?:{...}}]}` → creates scenario (source_type `api`) + measurements; returns scenario |
 | GET `/api/traffic-records?source_type=session|scenario&source_id=...` | records in the document's JSON shape: `{session_id, timestamp, source_type, traffic_counts, traffic_density, total_vehicles}` |
 | POST `/api/scenarios/upload` (multipart `file`, `scenario_name?`, `base_time?`) | parse+validate+store → `{scenario, validation, preview:[first 20 records]}` (HTTP 200 even if invalid; `scenario.status` says so) |
+| POST `/api/scenarios/pair` (multipart `horizontal`, `vertical`, `scenario_name?`) | two files, one per road: horizontal = `east` and/or `west`, vertical = `north` and/or `south` (or one `count`/`total` column per file = that road's count); header row optional, comma/semicolon/tab, timestamps as in §5. Inner join on the *same* timestamp only (never filled in) → `{scenario, validation, preview:[first 10 merged records], merged:{records, start_ts, end_ts, matched_timestamps, missing}}`; source_type `combined`, levels from §6, HTTP 200 even if invalid (no common timestamp → `status: "invalid"`, error "No timestamp appears in both files", no measurements) |
 | POST `/api/scenarios/generate` | body `{preset, duration_seconds?, interval_seconds?, seed?, scenario_name?, start_time?}` → scenario (+ stored CSV file) |
 | GET `/api/scenarios/presets` | `[{id, name, description}]` |
 | GET `/api/scenarios` / GET `/api/scenarios/{id}` | list / detail |

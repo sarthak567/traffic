@@ -6,8 +6,8 @@ import { Cctv, ChartLine, Download, FileSpreadsheet, GitCompareArrows, Search, U
 import { getSourceMeasurements, listScenarios, listSessions, sourceCsvUrl } from '../lib/api'
 import { useApi, useDocumentTitle } from '../lib/hooks'
 import { COMPARE_COLORS, DIRECTIONS, DIRECTION_COLORS, DIRECTION_LABELS } from '../lib/theme'
-import { fmtAuto, fmtClock, fmtDateTime, fmtShortDateTime, fmtTime, humanize } from '../lib/format'
-import { activeDirections, downsample, normalizeRecords, scenarioName, sessionName } from '../lib/data'
+import { fmtAuto, fmtClock, fmtDateTime, fmtShortDateTime, fmtTime } from '../lib/format'
+import { activeDirections, downsample, normalizeRecords, scenarioName, scenarioSourceLabel, sessionName } from '../lib/data'
 import { ChartFrame, ChartTooltip, axisProps, cursorProps, gridProps } from '../components/charts'
 import MeasurementsTable from '../components/MeasurementsTable'
 import { DensityStrip, DirectionCountsChart } from '../components/TrafficCharts'
@@ -61,7 +61,7 @@ function SourceRow({ item, kind, isA, isB, onPickA, onPickB }) {
           <span className="block truncate text-[0.74rem] text-muted">
             {kind === 'session'
               ? `${item.mode === 'single_approach' ? `Single approach, ${item.direction}` : 'Intersection'}, ${fmtShortDateTime(item.created_at)}`
-              : `${humanize(item.source_type || 'scenario')}${item.record_count !== undefined ? `, ${item.record_count} records` : ''}`}
+              : `${scenarioSourceLabel(item)}${item.record_count !== undefined ? `, ${item.record_count} records` : ''}`}
           </span>
         </span>
       </button>
@@ -180,7 +180,7 @@ export default function HistoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Traffic history"
-        description="Every stored time series: video sessions and scenario files. Select one to inspect its records, or add a second to compare."
+        description="Every stored time series: video sessions and scenario files. Session rows are measured from the uploaded video; scenario rows come from the file you uploaded, or are synthetic when generated from a preset."
       />
 
       <div className="grid gap-6 xl:grid-cols-12">

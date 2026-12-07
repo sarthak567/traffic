@@ -1,4 +1,4 @@
-"""Traffic scenarios: upload, generate, combine, inspect (spec §5, §8)."""
+"""Traffic scenarios: upload, pair, generate, combine, inspect (spec §5, §8)."""
 from __future__ import annotations
 
 import re
@@ -30,6 +30,8 @@ from ..services.scenario_generator import generate_scenario, list_presets
 from ..services.scenario_io import (
     ScenarioRecord,
     ValidationReport,
+    merge_road_files,
+    parse_road_file,
     parse_scenario_bytes,
     records_to_csv,
     scenario_record_dict,
@@ -39,6 +41,7 @@ from ..services.storage import get_storage
 router = APIRouter(tags=["scenarios"])
 
 PREVIEW_SIZE = 20
+PAIR_PREVIEW_SIZE = 10  # two-file scenarios show at most 10 merged records
 ALLOWED_SUFFIXES = {".csv", ".txt", ".tsv", ".dat"}
 # The parser accepts at most 20 000 rows, so a scenario file never needs to be large.
 MAX_SCENARIO_BYTES = 25 * 1024 * 1024
@@ -69,9 +72,22 @@ def _records_csv(records: list[ScenarioRecord]) -> str:
     )
 
 
-def _preview(records: list[ScenarioRecord]) -> list[dict[str, Any]]:
+def _preview(records: list[ScenarioRecord], size: int = PREVIEW_SIZE) -> list[dict[str, Any]]:
     t0 = records[0].timestamp if records else None
-    return [scenario_record_dict(r, t0) for r in records[:PREVIEW_SIZE]]
+    return [scenario_record_dict(r, t0) for r in records[:size]]
+
+
+def _read_upload(file: UploadFile, label: str) -> bytes:
+    """Extension/size/empty checks shared by the upload and the two-file endpoints."""
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix and suffix not in ALLOWED_SUFFIXES:
+        raise HTTPException(422, f"Unsupported file type '{suffix}'; use {', '.join(sorted(ALLOWED_SUFFIXES))}")
+    data = file.file.read(MAX_SCENARIO_BYTES + 1)
+    if len(data) > MAX_SCENARIO_BYTES:
+        raise HTTPException(413, "Scenario files are limited to 25 MB (20 000 rows maximum)")
+    if not data.strip():
+        raise HTTPException(422, f"The uploaded {label} is empty")
+    return data
 
 
 def _save_result(
@@ -86,6 +102,7 @@ def _save_result(
     file_name: str | None,
     description: str | None,
     params: dict[str, Any] | None = None,
+    preview_size: int = PREVIEW_SIZE,
 ) -> dict[str, Any]:
     """Persist the scenario (+ CSV object) and return the upload/generate response body."""
     file_url = None
@@ -110,7 +127,7 @@ def _save_result(
     return {
         "scenario": scenario_dict(scenario),
         "validation": report.to_dict(),
-        "preview": _preview(records),
+        "preview": _preview(records, preview_size),
     }
 
 
@@ -166,15 +183,7 @@ def upload_scenario(
     base_time: str | None = Form(None),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    suffix = Path(file.filename or "").suffix.lower()
-    if suffix and suffix not in ALLOWED_SUFFIXES:
-        raise HTTPException(422, f"Unsupported file type '{suffix}'; use {', '.join(sorted(ALLOWED_SUFFIXES))}")
-    data = file.file.read(MAX_SCENARIO_BYTES + 1)
-    if len(data) > MAX_SCENARIO_BYTES:
-        raise HTTPException(413, "Scenario files are limited to 25 MB (20 000 rows maximum)")
-    if not data.strip():
-        raise HTTPException(422, "The uploaded file is empty")
-
+    data = _read_upload(file, "file")
     result = parse_scenario_bytes(data, base_time=_parse_base_time(base_time))
     scenario_id = new_id("scn")
     name = _clean_name(scenario_name, _clean_name(Path(file.filename or "").stem, "Uploaded scenario"))
@@ -190,6 +199,61 @@ def upload_scenario(
         description=f"Uploaded {file.filename or 'file'} ({result.layout or 'unknown'} layout)",
         params={"base_time": base_time, "layout": result.layout},
     )
+
+
+@router.post("/scenarios/pair")
+def pair_scenarios(
+    horizontal: UploadFile = File(...),
+    vertical: UploadFile = File(...),
+    scenario_name: str | None = Form(None),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Merge a horizontal-road file (east/west) with a vertical-road file (north/south).
+
+    Both files are parsed tolerantly and joined on the *same* timestamp only, so a
+    timestamp missing from one file is skipped, never filled in. The result is stored
+    exactly like an uploaded scenario (`source_type = "combined"`, same CSV writer).
+    """
+    horizontal_data = _read_upload(horizontal, "horizontal file")
+    vertical_data = _read_upload(vertical, "vertical file")
+    merged = merge_road_files(
+        parse_road_file(horizontal_data, road="horizontal"),
+        parse_road_file(vertical_data, road="vertical"),
+    )
+
+    scenario_id = new_id("scn")
+    name = _clean_name(scenario_name, "Horizontal + vertical pair")
+    body = _save_result(
+        db,
+        scenario_id=scenario_id,
+        scenario_name=name,
+        source_type="combined",
+        records=merged.records,
+        report=merged.report,
+        status=merged.report.status,
+        file_name=None,
+        description=(
+            f"Paired {horizontal.filename or 'horizontal file'} (east/west) with "
+            f"{vertical.filename or 'vertical file'} (north/south); "
+            f"{merged.matched} timestamp(s) in both files"
+        ),
+        params={
+            "mode": "pair",
+            "horizontal": horizontal.filename,
+            "vertical": vertical.filename,
+            "matched_timestamps": merged.matched,
+            "missing": merged.missing,
+        },
+        preview_size=PAIR_PREVIEW_SIZE,
+    )
+    body["merged"] = {
+        "records": len(merged.records),
+        "start_ts": merged.records[0].timestamp.isoformat() if merged.records else "",
+        "end_ts": merged.records[-1].timestamp.isoformat() if merged.records else "",
+        "matched_timestamps": merged.matched,
+        "missing": merged.missing,
+    }
+    return body
 
 
 @router.post("/scenarios/generate")
@@ -220,7 +284,7 @@ def generate(body: GenerateScenarioIn, db: Session = Depends(get_db)) -> dict[st
         report=report,
         status="valid",
         file_name=f"{body.preset}.csv",
-        description=f"Generated scenario — preset {body.preset}",
+        description=f"Generated scenario - preset {body.preset}",
         params=body.model_dump(mode="json"),
     )
 

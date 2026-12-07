@@ -11,7 +11,7 @@ result is replayed in a three.js four-way intersection.
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![YOLOv8n](https://img.shields.io/badge/YOLOv8n-fine--tuned-0ea5e9)
 ![mAP@0.5](https://img.shields.io/badge/test%20mAP%400.5-0.6435-0ea5e9)
-![pytest](https://img.shields.io/badge/pytest-174%20passed-10b981)
+![pytest](https://img.shields.io/badge/pytest-203%20passed-10b981)
 ![Ultralytics](https://img.shields.io/badge/Ultralytics-8.4-111827)
 [![Weights](https://img.shields.io/badge/%F0%9F%A4%97%20weights-traffic--yolov8n--vehicles-ffd21e)](https://huggingface.co/nikkuisgoodboy/traffic-yolov8n-vehicles)
 
@@ -22,7 +22,7 @@ result is replayed in a three.js four-way intersection.
 | **Measured** | test mAP@0.5 **0.6435** (COCO baseline 0.6000), 2.5 ms/image on an RTX 3060; counting error +39 % / +53 % on two held-out clips |
 | **Controller** | deterministic 1 s state machine: scores queue, density, occupancy and wait; min/max green, gap-out, pre-emption, starvation guard |
 | **Result** | −9.9 % to −48.9 % average wait vs a fixed-time plan on the same demand, safety checks pass, reproducible `decision_hash` |
-| **Stack** | FastAPI + SQLAlchemy (SQLite/PostgreSQL) · React 19 + Vite + Tailwind + react-three-fiber · 174 pytest tests · 46 simulation self-checks |
+| **Stack** | FastAPI + SQLAlchemy (SQLite/PostgreSQL) · React 19 + Vite + Tailwind + react-three-fiber · 203 pytest tests · 46 simulation self-checks |
 
 The trained weights are committed as `models/traffic_yolov8n.pt` (6.5 MB) **and** published at
 **<https://huggingface.co/nikkuisgoodboy/traffic-yolov8n-vehicles>**; `setup.ps1` re-downloads them
@@ -68,7 +68,7 @@ Full methodology, every number and every caveat: [`docs/BENCHMARKS.md`](docs/BEN
 
 - **Video → measurements.** Frames are read with OpenCV, vehicles are detected and tracked
   (ByteTrack), the bottom-centre point of each box assigns the vehicle to the north, south,
-  east or west approach zone, and every measurement interval (5 s by default) becomes one
+  east or west approach zone, and every measurement interval (10 s by default) becomes one
   row: counts per direction, occupancy, density level, class counts, line crossings. The
   interval is configurable down to **1 s**, which stores one row per second of video — the
   same schema, so "how many vehicles at second 12" is a `where offset_seconds = 12` query
@@ -174,6 +174,16 @@ sequenceDiagram
 
 - Upload a `.csv`/`.txt` file: delimiter and layout auto-detected, validation report with
   physical row numbers, preview table and chart before/after storing.
+- Upload **two files at once**, one per road: a horizontal (east/west) and a vertical
+  (north/south) CSV — or a single `count`/`total` column per file, in which case the number is
+  stored on that road's first direction and the opposite one stays 0. Header rows are optional
+  and comma/semicolon/tab all work. The two files are joined on the timestamps they have in
+  common only (inner join), so a timestamp missing from one file is skipped and counted in
+  `missing` instead of being filled in; the merged four-way records get their density levels from
+  the counts and are stored as a `combined` scenario exactly like an upload. The response is
+  `{scenario, validation, preview, merged: {records, start_ts, end_ts, matched_timestamps,
+  missing}}` with the first 10 merged records in the preview; no common timestamp gives
+  `status = invalid` and the error "No timestamp appears in both files".
 - Generate synthetic traffic from a preset (duration, interval, seed, start time) — the same
   preset and seed always give the same data.
 - Combine single-approach sessions into a four-way scenario aligned by interval index.
@@ -390,9 +400,11 @@ traffic-ai-system/
 │  └─ plots/                training/eval plots served at /static/model
 ├─ scripts/
 │  ├─ seed_demo.py          optional demo data (scenarios + signal run + one video)
-│  └─ make_docs_charts.py   regenerates the two charts above from the measured JSON
+│  ├─ make_docs_charts.py   regenerates the two charts above from the measured JSON
+│  └─ reset_data.py         deletes the database + storage so the app starts empty
 ├─ database/schema.sql      PostgreSQL / Supabase DDL equivalent of models.py
 ├─ render.yaml               Render blueprint for the backend (docs/DEPLOYMENT.md)
+├─ docker-compose.yml        PostgreSQL 16 for the backend (docs/POSTGRES.md)
 ├─ sample_data/
 │  ├─ scenarios/            seven generated scenario CSVs + README
 │  └─ videos/               two UA-DETRAC demo clips + ground_truth.json
@@ -574,6 +586,7 @@ All endpoints are JSON under `/api` unless noted. Errors use `{"detail": "messag
 | POST `/api/traffic-records` | Body `{scenario_name, source_type?, records:[{timestamp, traffic_counts, traffic_density?}]}` → creates an `api` scenario with measurements. |
 | GET `/api/traffic-records?source_type=session&source_id=...` | Records in the document's JSON shape (`traffic_counts`, `traffic_density`, `total_vehicles`). |
 | POST `/api/scenarios/upload` (multipart `file`, `scenario_name?`, `base_time?`) | Parse, validate and store → `{scenario, validation, preview}`; HTTP 200 even when invalid (the scenario's `status` says so). |
+| POST `/api/scenarios/pair` (multipart `horizontal`, `vertical`, `scenario_name?`) | Two files, one per road: horizontal = `east` and/or `west`, vertical = `north` and/or `south` (or one `count`/`total` column per file); header optional, comma/semicolon/tab. Inner join on the same timestamp → `{scenario, validation, preview, merged: {records, start_ts, end_ts, matched_timestamps, missing}}`; `source_type` `combined`, HTTP 200 even when invalid. |
 | POST `/api/scenarios/generate` | Body `{preset, duration_seconds?, interval_seconds?, seed?, scenario_name?, start_time?}` → generated scenario plus stored CSV. |
 | GET `/api/scenarios/presets` | `[{id, name, description}]` from `list_presets()`. |
 | GET `/api/scenarios` / GET `/api/scenarios/{id}` | Scenario list / detail. |
@@ -695,6 +708,8 @@ number comes from and what it does not prove.
   `ml/scripts/benchmarks.py`.
 - `docs/DEPLOYMENT.md` — Vercel + Render + Supabase setup, environment variables and limits;
   `render.yaml` is the matching Render blueprint.
+- `docs/POSTGRES.md` — running the backend on PostgreSQL 16 (`docker compose up -d db`), the
+  verified DDL check against `database/schema.sql`, and the PostgreSQL equivalents of the demo SQL.
 - `docs/DEMO.md` — a 10-minute walkthrough for the project review, with the numbers to quote.
 - `database/schema.sql` — PostgreSQL/Supabase DDL equivalent of the ORM models.
 - `sample_data/scenarios/README.md` — the generated scenarios and how to upload them.

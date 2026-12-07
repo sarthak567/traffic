@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import clsx from 'clsx'
 import {
   AlertTriangle,
+  ArrowLeftRight,
+  ArrowUpDown,
   ChartLine,
   ChevronDown,
   CircleCheck,
@@ -11,6 +13,7 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
+  Link2,
   Trash2,
   Upload,
   WandSparkles,
@@ -24,6 +27,7 @@ import {
   getScenarioPresets,
   listScenarios,
   listSessions,
+  pairScenarios,
   runSignalControl,
   scenarioCsvUrl,
   uploadScenario,
@@ -31,7 +35,15 @@ import {
 import { useApi, useDocumentTitle } from '../lib/hooks'
 import { DIRECTIONS, DIRECTION_COLORS, DIRECTION_LABELS } from '../lib/theme'
 import { fmtAuto, fmtDate, fmtShortDateTime, fmtTime, fromLocalInput, humanize } from '../lib/format'
-import { activeDirections, normalizeRecords, normalizeRun, scenarioName, sessionName } from '../lib/data'
+import {
+  activeDirections,
+  normalizeRecords,
+  normalizeRun,
+  scenarioName,
+  scenarioSourceHint,
+  scenarioSourceLabel,
+  sessionName,
+} from '../lib/data'
 import { TrafficLightIcon } from '../components/icons'
 import DropZone from '../components/DropZone'
 import MeasurementsTable from '../components/MeasurementsTable'
@@ -141,6 +153,189 @@ export function ValidationReport({ scenario, validation }) {
 }
 
 // ---------------------------------------------------------------------------
+// Result of pairing a horizontal (East–West) and a vertical (North–South) file
+// ---------------------------------------------------------------------------
+function pairNumber(...candidates) {
+  for (const c of candidates) {
+    if (Array.isArray(c)) return c.length
+    if (c === null || c === undefined || c === '') continue
+    const n = Number(c)
+    if (Number.isFinite(n)) return n
+  }
+  return null
+}
+
+function MiniStat({ label, value, hint, tone }) {
+  return (
+    <div className="rounded-lg border border-line px-3 py-2">
+      <div className={clsx('font-display text-[1.4rem] font-semibold tnum', tone || 'text-ink')}>{value}</div>
+      <div className="text-[0.75rem] text-faint">{label}</div>
+      {hint && <div className="mt-0.5 text-[0.7rem] leading-snug text-faint">{hint}</div>}
+    </div>
+  )
+}
+
+function PairSummary({ result, onClose }) {
+  const scenario = result.scenario || {}
+  const meta = result.merged || result.pair || {}
+  const report = result.validation || scenario.validation || {}
+  const errors = Array.isArray(report.errors) ? report.errors : []
+  const warnings = Array.isArray(report.warnings) ? report.warnings : []
+  const status = scenario.status || (errors.length ? 'invalid' : warnings.length ? 'valid_with_warnings' : 'valid')
+  const valid = status !== 'invalid'
+  const id = scenario.scenario_id
+  const matched = pairNumber(meta.matched_timestamps, meta.matched_count, meta.matched)
+  const missing = pairNumber(meta.missing_timestamps, meta.missing_count, meta.missing)
+  const fileName = (key) => {
+    const fromParams = scenario.params?.[key]
+    if (typeof fromParams === 'string' && fromParams) return fromParams
+    const fromResult = result[key] || meta[key]
+    if (typeof fromResult === 'string') return fromResult
+    return fromResult?.file_name || fromResult?.name || null
+  }
+  const horizontal = fileName('horizontal')
+  const vertical = fileName('vertical')
+  const preview = useMemo(() => normalizeRecords(valid ? result.preview || [] : []), [result.preview, valid])
+  const signalHref = id
+    ? `/signal?source_type=scenario&source_id=${encodeURIComponent(id)}&phase_plan=two_phase`
+    : '/signal'
+
+  const sideLine = (label, name) => {
+    if (!name) return null
+    return (
+      <div key={label} className="flex flex-wrap items-baseline gap-x-2 rounded-lg border border-line bg-slate-950/30 px-3 py-2">
+        <span className="text-[0.78rem] text-faint">{label}</span>
+        <span className="min-w-0 max-w-full truncate text-ink" title={name}>
+          {name}
+        </span>
+      </div>
+    )
+  }
+
+  return (
+    <Panel
+      title={scenarioName(scenario) || 'Paired scenario'}
+      subtitle={
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="tnum">{id || '—'}</span>
+          <Badge color={SOURCE_COLORS[scenario.source_type] || '#2dd4bf'} title={scenarioSourceHint(scenario) || undefined}>
+            {scenarioSourceLabel(scenario)}
+          </Badge>
+          <StatusBadge status={status} />
+        </span>
+      }
+      actions={
+        <>
+          {valid && id && (
+            <Button size="sm" variant="secondary" icon={Download} href={scenarioCsvUrl(id)} download>
+              CSV
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" onClick={onClose}>
+            Close
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <div
+          className={clsx(
+            'flex items-start gap-3 rounded-lg border px-3.5 py-3',
+            valid
+              ? warnings.length
+                ? 'border-yellow-500/30 bg-yellow-500/[0.06]'
+                : 'border-go/30 bg-go/[0.06]'
+              : 'border-red-500/30 bg-red-500/[0.07]',
+          )}
+        >
+          {valid ? (
+            <CircleCheck size={20} className={warnings.length ? 'text-yellow-400' : 'text-green-400'} />
+          ) : (
+            <CircleX size={20} className="text-red-400" />
+          )}
+          <div className="min-w-0">
+            <div className="font-display text-[1.02rem] font-semibold text-ink">
+              {valid ? 'Two files paired into one junction' : 'Pair rejected'}
+            </div>
+            <div className="mt-0.5 text-[0.82rem] text-muted">
+              {valid
+                ? `East–West rows (horizontal) and North–South rows (vertical) were matched on timestamp${
+                    scenario.start_ts ? ` from ${fmtShortDateTime(scenario.start_ts)} to ${fmtTime(scenario.end_ts)}` : ''
+                  }.`
+                : 'No records were stored. Fix the errors below and pair the files again.'}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[0.84rem]">
+          <span className="text-faint">
+            Scenario id <span className="ml-1 text-ink tnum">{id || '—'}</span>
+          </span>
+          <span className="text-faint">
+            Start <span className="ml-1 text-ink tnum">{scenario.start_ts ? fmtShortDateTime(scenario.start_ts) : '—'}</span>
+          </span>
+          <span className="text-faint">
+            End <span className="ml-1 text-ink tnum">{scenario.end_ts ? fmtShortDateTime(scenario.end_ts) : '—'}</span>
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <MiniStat label="records stored" value={fmtAuto(scenario.record_count ?? meta.records ?? 0)} />
+          <MiniStat label="matched timestamps" value={matched === null ? '—' : fmtAuto(matched)} hint="Present in both files, joined" />
+          <MiniStat
+            label="missing timestamps"
+            value={missing === null ? '—' : fmtAuto(missing)}
+            tone={missing ? 'text-yellow-200' : 'text-ink'}
+            hint="Present in one file only, skipped"
+          />
+        </div>
+
+        {(horizontal || vertical) && (
+          <div className="grid gap-2 text-[0.84rem] sm:grid-cols-2">
+            {sideLine('Horizontal file — East–West:', horizontal)}
+            {sideLine('Vertical file — North–South:', vertical)}
+          </div>
+        )}
+
+        {errors.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-[0.82rem] font-medium text-red-300">Errors</div>
+            <IssueList items={errors} tone="error" />
+          </div>
+        )}
+        {warnings.length > 0 && (
+          <div>
+            <div className="mb-1.5 text-[0.82rem] font-medium text-yellow-200">Warnings</div>
+            <IssueList items={warnings} tone="warning" />
+          </div>
+        )}
+
+        {valid && (
+          <>
+            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+              <Button variant="primary" size="lg" icon={TrafficLightIcon} to={signalHref} disabled={!id}>
+                Run adaptive control (EW vs NS)
+              </Button>
+              <span className="text-[0.8rem] text-faint">
+                Opens the signal page with this scenario and the two-phase plan preselected.
+              </span>
+            </div>
+            {preview.length > 0 && (
+              <div>
+                <div className="mb-2 text-[0.84rem] font-medium text-slate-300">
+                  Preview, first {preview.length} merged records
+                </div>
+                <MeasurementsTable records={preview} pageSize={20} maxHeight={320} />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </Panel>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Inspector: validation + chart + preview for one scenario
 // ---------------------------------------------------------------------------
 function ScenarioInspector({ item, onRunSignal, runningId, onClose }) {
@@ -159,7 +354,11 @@ function ScenarioInspector({ item, onRunSignal, runningId, onClose }) {
       subtitle={
         <span className="flex flex-wrap items-center gap-2">
           <span>{scenario.scenario_id}</span>
-          {scenario.source_type && <Badge color={SOURCE_COLORS[scenario.source_type]}>{humanize(scenario.source_type)}</Badge>}
+          {scenario.source_type && (
+            <Badge color={SOURCE_COLORS[scenario.source_type]} title={scenarioSourceHint(scenario) || undefined}>
+              {scenarioSourceLabel(scenario)}
+            </Badge>
+          )}
           {scenario.description && <span className="text-faint">{scenario.description}</span>}
         </span>
       }
@@ -309,8 +508,8 @@ export default function ScenariosPage() {
       const generated = res.scenario || res
       setInspect({ scenario: generated, validation: res.validation, preview: res.preview })
       scenariosState.reload({ silent: true })
-      toast.success(`Preset ${humanize(gen.preset)} generated with ${fmtAuto(generated?.record_count ?? 0)} records.`, {
-        title: 'Scenario generated',
+      toast.success(`Preset ${humanize(gen.preset)} created with ${fmtAuto(generated?.record_count ?? 0)} synthetic records. They are generated, not measured from a video.`, {
+        title: 'Synthetic scenario created',
       })
     } catch (err) {
       setGenError(err)
@@ -357,6 +556,52 @@ export default function ScenariosPage() {
     }
   }
 
+  // Two-file pairing: horizontal (East–West) + vertical (North–South)
+  const [pair, setPair] = useState({ horizontal: null, vertical: null, scenario_name: '' })
+  const [pairing, setPairing] = useState(false)
+  const [pairPct, setPairPct] = useState(0)
+  const [pairError, setPairError] = useState(null)
+  const [pairResult, setPairResult] = useState(null)
+  const pairReady = !!pair.horizontal && !!pair.vertical
+
+  const doPairFiles = async (e) => {
+    e.preventDefault()
+    if (!pairReady || pairing) return
+    const fd = new FormData()
+    fd.append('horizontal', pair.horizontal)
+    fd.append('vertical', pair.vertical)
+    if (pair.scenario_name.trim()) fd.append('scenario_name', pair.scenario_name.trim())
+    setPairing(true)
+    setPairError(null)
+    setPairPct(0)
+    try {
+      const res = await pairScenarios(fd, (f) => setPairPct(f * 100))
+      const scenario = res.scenario || res
+      setPairResult({
+        scenario,
+        validation: res.validation || scenario.validation,
+        preview: res.preview,
+        merged: res.merged,
+        pair: res.pair || res.meta || res.pairing,
+      })
+      setPair({ horizontal: null, vertical: null, scenario_name: '' })
+      scenariosState.reload({ silent: true })
+      if (scenario?.status === 'invalid') {
+        toast.error('The two files could not be aligned. No records were stored; the errors are listed in the result.', {
+          title: 'Pair rejected',
+        })
+      } else {
+        toast.success(`${fmtAuto(scenario?.record_count ?? 0)} rows from the horizontal (EW) and vertical (NS) files were matched.`, {
+          title: 'Files paired',
+        })
+      }
+    } catch (err) {
+      setPairError(err)
+    } finally {
+      setPairing(false)
+    }
+  }
+
   const runSignal = async (id) => {
     if (runningId) return
     setRunningId(id)
@@ -389,7 +634,7 @@ export default function ScenariosPage() {
     <div className="space-y-6">
       <PageHeader
         title="Scenarios"
-        description="Traffic test data for the signal controller: upload TXT/CSV files, generate synthetic traffic, or merge single-approach videos into one junction."
+        description="Traffic inputs for the signal controller. Upload a TXT/CSV count file, pair the horizontal and vertical camera files into one junction, or generate synthetic input for testing. Uploaded rows come from the file you provide; generated rows are synthetic, not measurements."
       />
 
       {actionError && <ErrorNotice error={actionError} title="Action failed" onDismiss={() => setActionError(null)} />}
@@ -443,7 +688,7 @@ export default function ScenariosPage() {
         </Panel>
 
         {/* Generator */}
-        <Panel title="Generate test traffic" subtitle="Deterministic: the same preset and seed always give the same data.">
+        <Panel title="Generate synthetic input" subtitle="Deterministic numbers for testing the controller — synthetic, not measured from a video.">
           <form onSubmit={doGenerate} className="space-y-4">
             <Field label="Preset" htmlFor="gen-preset" hint={preset?.description}>
               {presetsState.error ? (
@@ -478,7 +723,7 @@ export default function ScenariosPage() {
             </Field>
             {genError && <ErrorNotice compact error={genError} />}
             <Button type="submit" variant="primary" icon={WandSparkles} loading={generating} disabled={!gen.preset}>
-              Generate scenario
+              Generate synthetic scenario
             </Button>
           </form>
         </Panel>
@@ -528,6 +773,76 @@ export default function ScenariosPage() {
         </Panel>
       </div>
 
+      {/* Two-file pairing: one file per road */}
+      <Panel
+        title="Two files: horizontal + vertical"
+        subtitle="Horizontal CSV = the East–West road, vertical CSV = the North–South road. Rows are matched on timestamp into one junction scenario."
+      >
+        <form onSubmit={doPairFiles} className="space-y-5">
+          <div className="grid gap-4 md:grid-cols-2">
+            <div>
+              <div className="mb-1.5 flex flex-wrap items-baseline gap-2 text-[0.83rem] font-medium text-slate-300">
+                <span>Horizontal file</span>
+                <span className="font-normal text-faint">East–West road</span>
+              </div>
+              <DropZone
+                id="pair-horizontal"
+                file={pair.horizontal}
+                onFile={(f) => setPair((p) => ({ ...p, horizontal: f }))}
+                accept=".csv,.txt,text/csv,text/plain"
+                extensions={['.csv', '.txt']}
+                disabled={pairing}
+                icon={ArrowLeftRight}
+                compact
+                title="Drop the horizontal (East–West) CSV"
+                hint="East and west counts, one row per timestamp"
+              />
+            </div>
+            <div>
+              <div className="mb-1.5 flex flex-wrap items-baseline gap-2 text-[0.83rem] font-medium text-slate-300">
+                <span>Vertical file</span>
+                <span className="font-normal text-faint">North–South road</span>
+              </div>
+              <DropZone
+                id="pair-vertical"
+                file={pair.vertical}
+                onFile={(f) => setPair((p) => ({ ...p, vertical: f }))}
+                accept=".csv,.txt,text/csv,text/plain"
+                extensions={['.csv', '.txt']}
+                disabled={pairing}
+                icon={ArrowUpDown}
+                compact
+                title="Drop the vertical (North–South) CSV"
+                hint="North and south counts, one row per timestamp"
+              />
+            </div>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2 md:items-end">
+            <Field label="Scenario name (optional)" htmlFor="pair-name" hint="Leave empty to use the default name “Horizontal + vertical pair”.">
+              <Input
+                id="pair-name"
+                value={pair.scenario_name}
+                onChange={(e) => setPair((p) => ({ ...p, scenario_name: e.target.value }))}
+                placeholder="Junction, horizontal + vertical"
+                disabled={pairing}
+              />
+            </Field>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button type="submit" variant="primary" icon={Link2} loading={pairing} disabled={!pairReady}>
+                Pair and validate
+              </Button>
+              <span className="text-[0.8rem] text-faint">Both files are needed: the controller expects all four approaches.</span>
+            </div>
+          </div>
+          {pairing && <ProgressBar value={pairPct} color="#2dd4bf" label="Pair upload progress" />}
+          {pairError && <ErrorNotice compact error={pairError} />}
+        </form>
+      </Panel>
+
+      {pairResult ? (
+        <PairSummary key={pairResult.scenario?.scenario_id} result={pairResult} onClose={() => setPairResult(null)} />
+      ) : null}
+
       {inspect ? (
         <ScenarioInspector
           key={inspect.scenario?.scenario_id}
@@ -550,7 +865,8 @@ export default function ScenariosPage() {
         ) : !scenarios.length ? (
           <div className="p-4">
             <EmptyState icon={FileSpreadsheet} title="No scenarios yet">
-              Upload a file, generate a preset, or combine approach videos above. Valid files appear here with their records.
+              Upload a file, pair a horizontal and vertical file, generate synthetic input, or combine approach videos above. Valid
+              scenarios appear here with their records.
             </EmptyState>
           </div>
         ) : (
@@ -579,7 +895,9 @@ export default function ScenariosPage() {
                       <div className="truncate text-[0.74rem] text-faint">{s.file_name && s.file_name !== s.scenario_name ? s.file_name : s.scenario_id}</div>
                     </Td>
                     <Td>
-                      <Badge color={SOURCE_COLORS[s.source_type]}>{humanize(s.source_type || 'manual')}</Badge>
+                      <Badge color={SOURCE_COLORS[s.source_type]} title={scenarioSourceHint(s) || undefined}>
+                        {scenarioSourceLabel(s)}
+                      </Badge>
                     </Td>
                     <Td>
                       <StatusBadge status={s.status} />

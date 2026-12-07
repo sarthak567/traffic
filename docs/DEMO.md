@@ -1,8 +1,9 @@
 # Demo walkthrough (for the project review)
 
 A 10-minute path through the system, in the order that tells the story: video → records →
-database → adaptive control → 3D simulation. Every number quoted below is measured; the full
-tables and caveats are in `docs/BENCHMARKS.md`.
+database → adaptive control → 3D simulation. Every number quoted below is either measured on this
+machine or explicitly marked synthetic input (the controller percentages replay generated demand);
+the full tables and caveats are in `docs/BENCHMARKS.md`.
 
 ## 0. Prepare (once, before the review)
 
@@ -75,6 +76,17 @@ Useful fallbacks: `.\start.ps1` needs the venv and `frontend\node_modules`; the 
   (N 60, S 10, E 20, W 5).
 - Generate a preset (`rush_hour`, seed 7, 300 s, 5 s) — deterministic: the same seed gives the same file.
 - Combine: pick single-approach sessions per direction to build a four-way scenario.
+- **Two-file mode (module 2 of the document).** Upload
+  `sample_data/scenarios/pair/horizontal_traffic.csv` (East-West) and
+  `sample_data/scenarios/pair/vertical_traffic.csv` (North-South). The backend joins them on the
+  shared timestamps — 5 matched, 0 missing — and stores one scenario with all four directions. The
+  result card shows the preview and a button that opens `/signal` with the **two-phase** plan already
+  selected, so the controller decides *East-West vs North-South* like the document asks: at 10:00:00
+  the vertical road is heavier (75 vs 13), at 10:00:30 the horizontal road is (38 vs 27).
+- Say clearly which inputs are yours and which are synthetic: the seven CSVs in
+  `sample_data/scenarios/` come from the seeded preset generator ("Synthetic input" badge), the two
+  `pair/` files are hand-written fixtures of the document's example table, and the **measurements
+  from a video are always YOLO+ByteTrack output**.
 
 ## 5. Adaptive control — `/signal` (2.5 min)
 
@@ -121,7 +133,7 @@ uv tool run --from datasette datasette data/traffic.db --host 127.0.0.1 --port 8
 ```
 
 Good tables to open: `traffic_sessions` (one row per analysed video, with the JSON `summary`,
-`params` and the storage keys), `traffic_measurements` (190 rows: counts, density, occupancy,
+`params` and the storage keys), `traffic_measurements` (however many rows your own runs created: counts, density, occupancy,
 `class_counts`), `signal_runs` (config + metrics + `decision_hash`), `signal_decisions`
 (the *why* of every decision), `signal_history` (green/yellow/red spans) and `traffic_alerts`.
 The same data is what `/api/sessions/<id>/measurements` and `/api/signal-runs/<id>` return, so the

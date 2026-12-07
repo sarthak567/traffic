@@ -30,7 +30,7 @@ from typing import Any
 import cv2
 import numpy as np
 
-from ..config import get_settings, resolve_device, resolve_model_path
+from ..config import resolve_device, resolve_model_path
 from ..crud import build_measurement, new_id
 from ..db import session_scope
 from ..models import TrafficSession, now_local
@@ -159,6 +159,7 @@ class LiveCamera:
         self._inference_ms = 0.0
         self._elapsed = 0.0
         self._next_offset = 0.0
+        self._emitted = 0
         self._fine_tuned = False
         self._width = 0
         self._height = 0
@@ -393,6 +394,7 @@ class LiveCamera:
                 db.add(build_measurement(record, source_type="video_generated",
                                          offset_seconds=record["offset_seconds"],
                                          session_id=self.session_id))
+            self._emitted += 1
             with self._lock:
                 self._recent.append({
                     "offset_seconds": record["offset_seconds"],
@@ -432,7 +434,7 @@ class LiveCamera:
             "processing_seconds": round(elapsed, 2),
             "processing_fps": round(self._frames / elapsed, 1),
             "avg_inference_ms": round(self._inference_ms, 2),
-            "transcode_seconds": 0.0,
+            "transcode_seconds": None,
             "video_fps": round(self._frames / elapsed, 1),
             "duration_s": round(elapsed, 2),
             "width": self._latest.get("width"),
@@ -442,12 +444,13 @@ class LiveCamera:
             "device": self.device,
             "conf": self.config.conf,
             "imgsz": self._imgsz,
-            "intervals": len(self._recent),
+            "intervals": self._emitted,
             "interval_seconds": self.config.interval_seconds,
             "zones": default_zones(self.config.mode, self.config.direction),
             "count_line": self.config.count_line,
             "min_track_frames": MIN_TRACK_FRAMES,
-            "alerts_count": 0,
+            "alerts_count": 0,  # live runs do not raise alerts; the counters are the signal source
+            "alerts_enabled": False,
         }
         try:
             with session_scope() as db:
@@ -485,8 +488,7 @@ def get(session_id: str) -> LiveCamera | None:
 
 def start(config: LiveConfig, model_name: str | None = None) -> LiveCamera:
     """Create the session row and start the camera thread. Raises if a camera is busy."""
-    source = parse_source(config.source)  # validate before touching the database
-    settings = get_settings()
+    parse_source(config.source)  # validate before touching the database
     session_id = new_id("sess")
     camera = LiveCamera(session_id, config)
     if model_name:
@@ -508,8 +510,7 @@ def start(config: LiveConfig, model_name: str | None = None) -> LiveCamera:
                 model_name=camera.model_name,
                 recording_start=camera.started_at,
                 start_time=camera.started_at,
-                params={**config.as_dict(), "live": True, "device": camera.device,
-                        "model_path": str(resolve_model_path()), "max_upload_mb": settings.max_upload_mb},
+                params={**config.as_dict(), "live": True, "device": camera.device},
             ))
         camera.start()
         _LIVE[session_id] = camera

@@ -74,7 +74,7 @@ def analyze_video(
     file: UploadFile = File(...),
     mode: str = Form("intersection"),
     direction: str | None = Form(None),
-    interval_seconds: float = Form(5.0),
+    interval_seconds: float = Form(10.0),
     conf: float = Form(0.30),
     imgsz: int = Form(0),  # 0 = auto from the frame size
     frame_stride: int = Form(1),

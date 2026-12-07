@@ -1,7 +1,7 @@
 // Data shaping helpers shared by pages. Tolerant of the several record shapes the
 // API can return: measurement objects (§9), traffic-records JSON (§8) and raw wide rows (§5).
 import { DIRECTIONS } from './theme'
-import { toDate, fmtTime } from './format'
+import { toDate, fmtTime, humanize } from './format'
 
 /** Density level from a count (spec §6). */
 export function levelFromCount(count) {
@@ -122,15 +122,68 @@ export function sumClassCounts(records) {
   return acc
 }
 
-/** Session display name. */
+/** Session display name; live camera runs are labelled as such, not as uploads. */
 export function sessionName(s) {
   if (!s) return ''
-  return s.video_name || s.name || s.session_id
+  const name = s.video_name || s.name || s.session_id
+  if (isLiveSession(s)) return `Live camera (${String(name).replace(/^live:/, '') || 'camera'})`
+  return name
+}
+
+/** True for sessions produced by /live (webcam/RTSP), which store no video file. */
+export function isLiveSession(s) {
+  return Boolean(s?.summary?.live || s?.params?.live || String(s?.video_name || '').startsWith('live:'))
 }
 
 export function scenarioName(s) {
   if (!s) return ''
   return s.scenario_name || s.file_name || s.name || s.scenario_id
+}
+
+// Where a scenario's numbers come from. Generated presets are synthetic input for
+// testing the controller, never measurements taken from a video.
+const SOURCE_TYPE_LABELS = {
+  video_generated: 'Video session',
+  session: 'Video session',
+  manual: 'Uploaded file',
+  combined: 'Combined videos',
+  generated: 'Synthetic input',
+  api: 'API records',
+  scenario: 'Scenario file',
+}
+
+export function sourceTypeLabel(type) {
+  if (!type) return '—'
+  return SOURCE_TYPE_LABELS[type] || humanize(type)
+}
+
+/** Label for a scenario item: a paired EW/NS file set is not a "combined video". */
+export function scenarioSourceLabel(scenario) {
+  if (scenario?.params?.mode === 'pair') return 'Paired files (EW + NS)'
+  return sourceTypeLabel(scenario?.source_type || 'manual')
+}
+
+/** Provenance note for a scenario item (see sourceTypeHint). */
+export function scenarioSourceHint(scenario) {
+  if (scenario?.params?.mode === 'pair') return 'Numbers from the horizontal (EW) and vertical (NS) files, joined on timestamp.'
+  return sourceTypeHint(scenario?.source_type)
+}
+
+/** One-line provenance note for a source type, for tables and summary cards. */
+export function sourceTypeHint(type) {
+  switch (type) {
+    case 'generated':
+      return 'Synthetic numbers from a preset — not measured from a video.'
+    case 'manual':
+      return 'Numbers read from the file you uploaded.'
+    case 'combined':
+      return 'Numbers from the single-approach videos, aligned by interval.'
+    case 'video_generated':
+    case 'session':
+      return 'Numbers measured from the uploaded video.'
+    default:
+      return null
+  }
 }
 
 /** Pull the fields of a signal-control response / saved run into one shape. */
