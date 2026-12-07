@@ -95,6 +95,33 @@ Useful fallbacks: `.\start.ps1` needs the venv and `frontend\node_modules`; the 
 - Counting benchmark on two held-out clips, with the parked-vehicle caveat stated.
 - Training plots served from `models/plots`; dataset composition from `dataset_stats.json`.
 
+### Showing the data itself (optional, 1 min)
+
+**The database, live in the browser** — read-only, so it cannot disturb the app:
+
+```powershell
+uv tool run --from datasette datasette data/traffic.db --host 127.0.0.1 --port 8001
+# open http://127.0.0.1:8001/traffic — every table, row counts, and a SQL box
+```
+
+Good tables to open: `traffic_sessions` (one row per analysed video, with the JSON `summary`,
+`params` and the storage keys), `traffic_measurements` (190 rows: counts, density, occupancy,
+`class_counts`), `signal_runs` (config + metrics + `decision_hash`), `signal_decisions`
+(the *why* of every decision), `signal_history` (green/yellow/red spans) and `traffic_alerts`.
+The same data is what `/api/sessions/<id>/measurements` and `/api/signal-runs/<id>` return, so the
+database, the API and the UI cannot tell different stories. `--setting sql_time_limit_ms 8000` and
+`?_size=100` help with the bigger tables; append `.json` to any table URL for the raw rows.
+
+**The dataset images with ground-truth boxes** — a self-contained HTML gallery (nothing uploaded):
+
+```powershell
+.venv\Scripts\python.exe ml\scripts\dataset_gallery.py --split test --n 24 --open
+# writes ml/runs/dataset_gallery.html and opens it; --split train|val|test, --n, --seed
+```
+
+It draws the YOLO labels (not predictions) with per-class colours and prints the split size, which
+is the honest way to show "this is what the model was trained on" right after the `/model` page.
+
 ## 9. If something goes wrong
 
 | Symptom | Fix |

@@ -364,7 +364,7 @@ traffic-ai-system/
 │  └─ dist/                 build output (gitignored; served by the backend when present)
 ├─ ml/
 │  ├─ scripts/              build_dataset.py, train.py, evaluate.py,
-│  │                        benchmarks.py, make_hf_release.py, remote_zip.py
+│  │                        benchmarks.py, dataset_gallery.py, make_hf_release.py, remote_zip.py
 │  ├─ datasets/             traffic4 YOLO dataset + caches (gitignored)
 │  └─ runs/                 Ultralytics train/eval runs (gitignored)
 ├─ models/
