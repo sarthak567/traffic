@@ -5,7 +5,7 @@ import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { Cctv, ChartLine, Download, FileSpreadsheet, GitCompareArrows, Search, Upload, X } from 'lucide-react'
 import { getSourceMeasurements, listScenarios, listSessions, sourceCsvUrl } from '../lib/api'
 import { useApi, useDocumentTitle } from '../lib/hooks'
-import { COMPARE_COLORS, DIRECTIONS, DIRECTION_COLORS, DIRECTION_LABELS } from '../lib/theme'
+import { COMPARE_COLORS } from '../lib/theme'
 import { fmtAuto, fmtClock, fmtDateTime, fmtShortDateTime, fmtTime } from '../lib/format'
 import { activeDirections, downsample, normalizeRecords, scenarioName, scenarioSourceLabel, sessionName } from '../lib/data'
 import { ChartFrame, ChartTooltip, axisProps, cursorProps, gridProps } from '../components/charts'
@@ -328,7 +328,7 @@ export default function HistoryPage() {
                         ariaLabel="Compared value"
                         value={metric}
                         onChange={setMetric}
-                        options={[{ value: 'total', label: 'Total' }, ...DIRECTIONS.map((d) => ({ value: d, label: DIRECTION_LABELS[d] }))]}
+                        options={[{ value: 'total', label: 'Total' }]}
                       />
                       <Button size="sm" variant="ghost" icon={X} onClick={() => setRefs(a, null)}>
                         Stop comparing
@@ -343,7 +343,6 @@ export default function HistoryPage() {
                     <span className="inline-flex items-center gap-2 text-slate-200">
                       <span className="h-0.5 w-5 border-t-2 border-dashed" style={{ borderColor: COMPARE_COLORS[1] }} /> B: {nameOf(b)}
                     </span>
-                    {metric !== 'total' && <span style={{ color: DIRECTION_COLORS[metric] }}>{DIRECTION_LABELS[metric]} approach</span>}
                   </div>
                   {aState.loading || bState.loading ? (
                     <Skeleton className="h-[300px] w-full" />

@@ -28,9 +28,9 @@ import {
   sessionCsvUrl,
 } from '../lib/api'
 import { useApi, useDocumentTitle, useInterval } from '../lib/hooks'
-import { DIRECTIONS, DIRECTION_COLORS, directionLabel } from '../lib/theme'
+// Direction breakdowns are intentionally not shown in the UI (totals + classes only).
 import { fmtAuto, fmtDateTime, fmtDuration, fmtPct, fmtTime, humanize } from '../lib/format'
-import { activeDirections, hasOccupancy, normalizeRecords, normalizeRun, sessionName } from '../lib/data'
+import { hasOccupancy, normalizeRecords, normalizeRun, sessionName } from '../lib/data'
 import { TrafficLightIcon } from '../components/icons'
 import MeasurementsTable from '../components/MeasurementsTable'
 import { MetricsComparison } from '../components/SignalMetrics'
@@ -39,7 +39,6 @@ import {
   ClassDistributionChart,
   DensityStrip,
   DirectionCountsChart,
-  DirectionTotals,
   OccupancyChart,
 } from '../components/TrafficCharts'
 import {
@@ -113,10 +112,7 @@ export default function SessionPage() {
   const runsState = useApi(() => listSignalRuns(), [id])
 
   const records = useMemo(() => normalizeRecords(measState.data || []), [measState.data])
-  const dirs = useMemo(() => {
-    if (session?.mode === 'single_approach' && session?.direction) return [session.direction]
-    return activeDirections(records)
-  }, [records, session])
+  const dirs = useMemo(() => [], [])  // no per-direction columns/charts in the UI
   const alerts = alertState.data || []
 
   // Latest saved run for this session (so the 3D button works without re-running).
@@ -221,7 +217,6 @@ export default function SessionPage() {
 
   const summary = session.summary || {}
   const byClass = summary.by_class || {}
-  const byDir = summary.by_direction || {}
   const peak = summary.peak_interval
   const originalSrc = session.video_url || session.original_video_url
   const shownRun = runResult
@@ -233,15 +228,7 @@ export default function SessionPage() {
         description={
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-faint">{session.session_id}</span>
-            <span>
-              {session.mode === 'single_approach' ? (
-                <>
-                  Single approach, <span style={{ color: DIRECTION_COLORS[session.direction] }}>{directionLabel(session.direction)}</span>
-                </>
-              ) : (
-                'Whole intersection'
-              )}
-            </span>
+            <span>{session.mode === 'single_approach' ? 'Single approach' : 'Whole camera view'}</span>
             <span>{session.interval_seconds ? `${session.interval_seconds} s intervals` : null}</span>
             <span>Recorded {fmtDateTime(session.recording_start || session.start_time)}</span>
             <StatusBadge status={session.status} progress={session.progress} />
@@ -346,14 +333,7 @@ export default function SessionPage() {
             <Panel className="xl:col-span-5" title="Vehicle classes" subtitle="Unique vehicles per class across the video">
               <ClassDistributionChart byClass={byClass} height={190} />
             </Panel>
-            <Panel className="xl:col-span-4" title="Vehicles per approach" subtitle="Unique vehicles seen in each zone">
-              {Object.keys(byDir).length ? (
-                <DirectionTotals totals={byDir} directions={DIRECTIONS.filter((d) => d in byDir && (dirs.includes(d) || byDir[d] > 0))} />
-              ) : (
-                <p className="text-[0.88rem] text-muted">No per-approach totals in the summary.</p>
-              )}
-            </Panel>
-            <Panel className="xl:col-span-3" title="Processing details">
+            <Panel className="xl:col-span-7" title="Processing details">
               <KeyValues
                 cols={1}
                 items={[
@@ -381,7 +361,7 @@ export default function SessionPage() {
             ) : measState.error ? (
               <ErrorNotice error={measState.error} onRetry={measState.reload} />
             ) : records.length ? (
-              <DirectionCountsChart records={records} directions={dirs} showTotal={dirs.length > 1} height={300} />
+              <DirectionCountsChart records={records} directions={dirs} showTotal height={300} />
             ) : (
               <EmptyState icon={Film} title="No measurements">This session produced no interval records.</EmptyState>
             )}
@@ -415,7 +395,6 @@ export default function SessionPage() {
                       <div className="flex items-center gap-2">
                         <SeverityBadge severity={a.severity} />
                         <span className="text-[0.82rem] font-medium text-slate-300">{humanize(a.alert_type)}</span>
-                        {a.direction && <Badge color={DIRECTION_COLORS[a.direction]}>{directionLabel(a.direction)}</Badge>}
                       </div>
                       <div className="mt-1 text-[0.84rem] leading-snug text-slate-200">{a.message}</div>
                       <div className="mt-0.5 text-[0.75rem] text-faint tnum">
