@@ -224,9 +224,12 @@ CREATE TABLE traffic_alerts (
 CREATE INDEX ix_alerts_session_ts ON traffic_alerts (session_id, timestamp);
 
 -- Convenience view without the four approaches: timestamp, totals and vehicle classes only.
--- Same rows as traffic_measurements; JSON nulls become SQL NULL so comparisons work.
+-- `record_id` is the session or scenario the row belongs to (never blank), and
+-- `classes_measured` says whether the class columns are real (1, video) or unavailable (0,
+-- scenario files carry only direction counts — the zeros are then "not measured", not "no cars").
 CREATE OR REPLACE VIEW vehicle_totals AS
 SELECT measurement_id,
+       COALESCE(session_id, scenario_id)          AS record_id,
        session_id,
        scenario_id,
        source_type,
@@ -236,9 +239,10 @@ SELECT measurement_id,
        traffic_density,
        occupancy,
        congestion_status,
-       (class_counts ->> 'car')::int        AS car,
-       (class_counts ->> 'bus')::int        AS bus,
-       (class_counts ->> 'truck')::int      AS truck,
-       (class_counts ->> 'motorcycle')::int AS motorcycle,
+       CASE WHEN jsonb_typeof(class_counts) = 'object' THEN 1 ELSE 0 END AS classes_measured,
+       COALESCE((class_counts ->> 'car')::int, 0)        AS car,
+       COALESCE((class_counts ->> 'bus')::int, 0)        AS bus,
+       COALESCE((class_counts ->> 'truck')::int, 0)      AS truck,
+       COALESCE((class_counts ->> 'motorcycle')::int, 0) AS motorcycle,
        line_crossings
 FROM traffic_measurements;
