@@ -136,7 +136,9 @@ sequenceDiagram
 - Drag-and-drop upload (MP4, AVI, MOV, MKV, WebM; size capped by `MAX_UPLOAD_MB`).
 - Form: camera view (`intersection` or `single approach`), approach direction for
   single-approach mode, measurement interval, confidence, frame stride, inference size and an
-  optional recording start time.
+  optional recording start time. Inference size **0 = auto** — 640 for SD frames, 1280 for HD,
+  because vehicles that are ~20 px tall in a 720p drone shot are invisible at 640 (measured on one
+  720p intersection frame: 2 detections at 640 vs 9 at 1280).
 - Upload progress plus live processing progress (polling), and automatic navigation to the
   analysis page when the job finishes.
 

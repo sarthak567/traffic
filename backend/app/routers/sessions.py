@@ -76,7 +76,7 @@ def analyze_video(
     direction: str | None = Form(None),
     interval_seconds: float = Form(5.0),
     conf: float = Form(0.30),
-    imgsz: int = Form(640),
+    imgsz: int = Form(0),  # 0 = auto from the frame size
     frame_stride: int = Form(1),
     start_time: str | None = Form(None),
     zones: str | None = Form(None),
@@ -101,7 +101,7 @@ def analyze_video(
     checks = [
         (0 < interval_seconds <= 600, "interval_seconds must be within (0, 600]"),
         (0.01 <= conf <= 0.95, "conf must be within [0.01, 0.95]"),
-        (160 <= imgsz <= 1920, "imgsz must be within [160, 1920]"),
+        (imgsz == 0 or 160 <= imgsz <= 1920, "imgsz must be 0 (auto) or within [160, 1920]"),
         (1 <= frame_stride <= 30, "frame_stride must be within [1, 30]"),
         (0.0 < count_line < 1.0, "count_line must be within (0, 1)"),
     ]

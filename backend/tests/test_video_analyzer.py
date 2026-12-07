@@ -162,3 +162,15 @@ def test_high_density_and_congestion_alerts_follow_the_interval_records():
     congestion = next(a for a in alerts if a["alert_type"] == "congestion")
     assert congestion["severity"] == "critical"
     assert congestion["direction"] == "north"
+
+
+# ---- automatic inference size (added with the HD fix) ----------------------
+def test_auto_imgsz_scales_with_frame_size() -> None:
+    from backend.app.services.video_analyzer import auto_imgsz
+
+    assert auto_imgsz(640, 480) == 640      # SD camera / UA-DETRAC clips
+    assert auto_imgsz(960, 540) == 640      # HD-ready stays at the trained size
+    assert auto_imgsz(1280, 720) == 1280    # 720p drone / phone footage
+    assert auto_imgsz(1920, 1080) == 1280
+    assert auto_imgsz(2560, 1440) == 1600   # 4K/downscaled 1440p
+    assert auto_imgsz(0, 0) == 640          # unknown size falls back to training size

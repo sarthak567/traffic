@@ -44,7 +44,7 @@ class LiveStartIn(BaseModel):
     source: str = Field(default="0", description="camera index, rtsp:// or http:// URL, or a video file path")
     interval_seconds: float = Field(default=1.0, gt=0, le=600)
     conf: float = Field(default=0.30, ge=0.01, le=0.95)
-    imgsz: int = Field(default=640, ge=160, le=1920)
+    imgsz: int = Field(default=0, ge=0, le=1920, description="0 = auto from the frame size")
     mode: str = Field(default="intersection", pattern="^(intersection|single_approach)$")
     direction: str | None = Field(default=None, pattern="^(north|south|east|west)$")
     count_line: float = Field(default=0.55, ge=0.05, le=0.95)
@@ -53,6 +53,12 @@ class LiveStartIn(BaseModel):
     def _direction_required(self) -> "LiveStartIn":
         if self.mode == "single_approach" and not self.direction:
             raise ValueError("single_approach mode requires a direction")
+        return self
+
+    @model_validator(mode="after")
+    def _imgsz_range(self) -> "LiveStartIn":
+        if self.imgsz and not 160 <= self.imgsz <= 1920:
+            raise ValueError("imgsz must be 0 (auto) or within [160, 1920]")
         return self
 
 

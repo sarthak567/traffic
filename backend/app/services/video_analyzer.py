@@ -133,6 +133,22 @@ def validate_zones(raw: Any) -> dict[str, list[list[float]]]:
     return zones
 
 
+def auto_imgsz(width: int, height: int = 0) -> int:
+    """Inference size for a frame.
+
+    Vehicles in a 640-wide clip are ~40 px, which is what the model was trained on.
+    A 1280x720 drone shot makes them ~20 px, so YOLO has to see the frame at 1280 to
+    find them: measured on a 720p intersection clip, one frame gives 2 detections at
+    640 and 9-10 at 1280. Small frames therefore stay at 640 and HD frames get 1280.
+    """
+    longest = max(width or 0, height or 0)
+    if longest <= 960:
+        return 640
+    if longest <= 1920:
+        return 1280
+    return 1600
+
+
 def vehicle_class_map(names: Mapping[int, str]) -> dict[int, str]:
     """Detector class id -> our class name. Works for the fine-tuned 4-class model
     ({0: car, 1: motorcycle, 2: bus, 3: truck}) and COCO ({2: car, 3: motorcycle, 5: bus, 7: truck})."""
@@ -265,6 +281,7 @@ def analyze_video(
     width, height = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     stride = max(1, params.frame_stride)
     interval = params.interval_seconds
+    imgsz = params.imgsz if params.imgsz and params.imgsz > 0 else auto_imgsz(width, height)
 
     zones_norm = params.zones or default_zones(params.mode, params.direction)
     zone_px = {d: np.array([[x * width, y * height] for x, y in pts], np.float32) for d, pts in zones_norm.items()}
@@ -300,7 +317,7 @@ def analyze_video(
             acc = intervals.setdefault(int(t // interval), _Interval())
             result = model.track(
                 frame, persist=True, tracker="bytetrack.yaml", conf=params.conf, iou=0.5,
-                imgsz=params.imgsz, device=device, verbose=False, classes=list(class_map),
+                imgsz=imgsz, device=device, verbose=False, classes=list(class_map),
             )[0]
             inference_ms.append(float(result.speed.get("inference") or 0.0))
 
@@ -408,7 +425,7 @@ def analyze_video(
         "fine_tuned": is_fine_tuned(model.names),
         "device": device,
         "conf": params.conf,
-        "imgsz": params.imgsz,
+        "imgsz": imgsz,
         "intervals": len(measurements),
         "interval_seconds": interval,
         "zones": zones_norm,

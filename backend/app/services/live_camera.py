@@ -41,6 +41,7 @@ from .video_analyzer import (
     VEHICLE_CLASSES,
     _Annotator,
     _Track,
+    auto_imgsz,
     _tracked_boxes,
     default_zones,
     is_fine_tuned,
@@ -161,6 +162,7 @@ class LiveCamera:
         self._fine_tuned = False
         self._width = 0
         self._height = 0
+        self._imgsz = 0
 
     # -- lifecycle ---------------------------------------------------------
     def open(self) -> None:
@@ -245,6 +247,8 @@ class LiveCamera:
             zone_px = {d: np.array([[x * width, y * height] for x, y in pts], np.float32)
                        for d, pts in zones_norm.items()}
             zone_area = {d: max(1.0, float(cv2.contourArea(p))) for d, p in zone_px.items()}
+            imgsz = cfg.imgsz if cfg.imgsz and cfg.imgsz > 0 else auto_imgsz(width, height)
+            self._imgsz = imgsz
             annotator = _Annotator(width, height, zone_px, cfg.count_line * height, self.model_name)
 
             t0: float | None = None  # set after the first inference (model warm-up excluded)
@@ -273,7 +277,7 @@ class LiveCamera:
 
                 result = model.track(
                     frame, persist=True, tracker="bytetrack.yaml", conf=cfg.conf, iou=0.5,
-                    imgsz=cfg.imgsz, device=self.device, verbose=False, classes=list(class_map),
+                    imgsz=imgsz, device=self.device, verbose=False, classes=list(class_map),
                 )[0]
                 self._inference_ms = float(result.speed.get("inference") or 0.0)
                 if warming:  # the first inference pays the CUDA/ONNX warm-up; time from here
@@ -437,7 +441,7 @@ class LiveCamera:
             "fine_tuned": self._fine_tuned,
             "device": self.device,
             "conf": self.config.conf,
-            "imgsz": self.config.imgsz,
+            "imgsz": self._imgsz,
             "intervals": len(self._recent),
             "interval_seconds": self.config.interval_seconds,
             "zones": default_zones(self.config.mode, self.config.direction),

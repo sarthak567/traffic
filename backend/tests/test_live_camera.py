@@ -121,3 +121,24 @@ def test_start_maps_unopenable_camera_to_422(client, monkeypatch) -> None:
     response = client.post("/api/live/start", json={"source": "0"})
     assert response.status_code == 422
     assert "Cannot open camera" in response.json()["detail"]
+
+
+def test_live_start_accepts_auto_imgsz(client, monkeypatch) -> None:
+    """imgsz 0 means auto; the schema must accept it (HD cameras then use 1280)."""
+    captured = {}
+
+    class FakeCamera:
+        session_id = "sess_fake"
+        model_name = "traffic_yolov8n.pt"
+
+        def snapshot(self):
+            return {"session_id": self.session_id, "running": True, "error": None}
+
+    def fake_start(config: LiveConfig):
+        captured["imgsz"] = config.imgsz
+        return FakeCamera()
+
+    monkeypatch.setattr(live_camera, "start", fake_start)
+    response = client.post("/api/live/start", json={"source": "0"})
+    assert response.status_code == 201
+    assert captured["imgsz"] == 0

@@ -34,7 +34,9 @@ Useful fallbacks: `.\start.ps1` needs the venv and `frontend\node_modules`; the 
 
 ## 2. Monitor — `/monitor` (2 min)
 
-- Drag `sample_data/videos/detrac_MVI_39501_cloudy.mp4`; keep `intersection`, interval 5 s, conf 0.30.
+- Drag `sample_data/videos/detrac_MVI_39501_cloudy.mp4`; keep `intersection`, interval 5 s, conf 0.30,
+  inference size `0` (auto: 640 for this SD clip, 1280 for HD footage such as the downloaded 720p
+  intersection clip).
 - Upload progress, then live processing progress (the job runs in one background worker).
 - On a GPU the 21.6 s clip takes ~22 s; on CPU it takes minutes — do not wait in silence, explain
   the pipeline while it runs.

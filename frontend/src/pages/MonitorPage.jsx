@@ -32,7 +32,7 @@ const DEFAULTS = {
   interval_seconds: 5,
   conf: 0.3,
   frame_stride: 1,
-  imgsz: 640,
+  imgsz: 0,
   count_line: 0.55,
   start_time: '',
 }
@@ -279,8 +279,8 @@ export default function MonitorPage() {
               </button>
               {showAdvanced && (
                 <div className="mt-3 grid gap-5 sm:grid-cols-2">
-                  <Field label="Inference size (px)" htmlFor="imgsz" hint="YOLO input size. 640 matches training.">
-                    <Input id="imgsz" type="number" min="320" max="1280" step="32" value={form.imgsz} onChange={(e) => set('imgsz', e.target.value)} />
+                  <Field label="Inference size (px)" htmlFor="imgsz" hint="0 = auto: 640 for SD clips, 1280 for HD (needed to see small vehicles).">
+                    <Input id="imgsz" type="number" min="0" max="1920" step="32" value={form.imgsz} onChange={(e) => set('imgsz', e.target.value)} />
                   </Field>
                   <Field label="Counting line (0–1 of height)" htmlFor="line" hint="Horizontal virtual line for crossing counts." error={validation.count_line}>
                     <Input id="line" type="number" min="0.05" max="0.95" step="0.05" value={form.count_line} onChange={(e) => set('count_line', e.target.value)} />
