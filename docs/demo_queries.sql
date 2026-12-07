@@ -1,5 +1,13 @@
 -- Demo queries for the traffic-ai-system review.
 --
+-- The view `vehicle_totals` (created with the schema, also in database/schema.sql) exposes the
+-- measurements WITHOUT the four approaches: timestamp, totals, car/bus/truck/motorcycle, density,
+-- occupancy, congestion. Use it for every query you show; the per-approach columns still exist in
+-- traffic_measurements because the signal controller needs them, they are just not displayed.
+--
+--   select * from vehicle_totals order by timestamp desc limit 20;
+--   select * from vehicle_totals where session_id = 'sess_1e077ca79a' order by timestamp;
+--
 -- How to use: open the live database browser
 --     uv tool run --from datasette datasette data/traffic.db --port 8001
 --   http://127.0.0.1:8001/traffic  ->  "Execute SQL" box, paste any statement below.

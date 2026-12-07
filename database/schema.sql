@@ -222,3 +222,23 @@ CREATE TABLE traffic_alerts (
 );
 
 CREATE INDEX ix_alerts_session_ts ON traffic_alerts (session_id, timestamp);
+
+-- Convenience view without the four approaches: timestamp, totals and vehicle classes only.
+-- Same rows as traffic_measurements; JSON nulls become SQL NULL so comparisons work.
+CREATE OR REPLACE VIEW vehicle_totals AS
+SELECT measurement_id,
+       session_id,
+       scenario_id,
+       source_type,
+       timestamp,
+       offset_seconds,
+       total_vehicles,
+       traffic_density,
+       occupancy,
+       congestion_status,
+       (class_counts ->> 'car')::int        AS car,
+       (class_counts ->> 'bus')::int        AS bus,
+       (class_counts ->> 'truck')::int      AS truck,
+       (class_counts ->> 'motorcycle')::int AS motorcycle,
+       line_crossings
+FROM traffic_measurements;
