@@ -112,6 +112,14 @@ The same data is what `/api/sessions/<id>/measurements` and `/api/signal-runs/<i
 database, the API and the UI cannot tell different stories. `--setting sql_time_limit_ms 8000` and
 `?_size=100` help with the bigger tables; append `.json` to any table URL for the raw rows.
 
+**Second-by-second proof** — upload the clip with **measurement interval = 1 s** (Monitor form), then
+`traffic_measurements` holds one row per second of video: `offset_seconds = 12` answers "how many
+vehicles were on screen at second 12", `offset_seconds` steps by 1, and `class_counts` splits it into
+car/bus/truck/motorcycle. `docs/demo_queries.sql` has the ready-made statements (per-second listing,
+"at second N", time window, peak second, vehicle-seconds, a time-accuracy check that proves every
+step equals the interval with zero clock drift, alerts by second, and the signal history by clock
+time) — paste them into Datasette. The default 5 s interval uses the same schema, just coarser rows.
+
 **The dataset images with ground-truth boxes** — a self-contained HTML gallery (nothing uploaded):
 
 ```powershell

@@ -69,7 +69,10 @@ Full methodology, every number and every caveat: [`docs/BENCHMARKS.md`](docs/BEN
 - **Video → measurements.** Frames are read with OpenCV, vehicles are detected and tracked
   (ByteTrack), the bottom-centre point of each box assigns the vehicle to the north, south,
   east or west approach zone, and every measurement interval (5 s by default) becomes one
-  row: counts per direction, occupancy, density level, class counts, line crossings.
+  row: counts per direction, occupancy, density level, class counts, line crossings. The
+  interval is configurable down to **1 s**, which stores one row per second of video — the
+  same schema, so "how many vehicles at second 12" is a `where offset_seconds = 12` query
+  (`docs/demo_queries.sql`).
   Annotated H.264 video, thumbnail and a records CSV are stored with the session.
 - **Traffic scenarios.** Upload a TXT/CSV time series (validated row by row with row-numbered
   errors), generate a deterministic synthetic scenario from 12 presets, or combine four
