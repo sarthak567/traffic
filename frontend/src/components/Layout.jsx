@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { getHealth } from '../lib/api'
 import { useApi, useInterval, useLocalStorage, useMediaQuery } from '../lib/hooks'
-import { BrandMark, TrafficLightIcon } from './icons'
+import { BrandMark } from './icons'
 import { Dot } from './ui'
 
 // ---------------------------------------------------------------------------
@@ -40,7 +40,6 @@ const NAV = [
   {
     group: 'Signal control',
     items: [
-      { to: '/signal', label: 'Adaptive control', icon: TrafficLightIcon },
       { to: '/signal-history', label: 'Signal history', icon: ChartGantt },
       { to: '/simulation', label: '3D simulation', icon: Box },
     ],
