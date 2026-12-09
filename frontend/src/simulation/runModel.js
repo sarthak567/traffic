@@ -174,6 +174,9 @@ export function buildRunModel(data) {
       signals: dirMap(s.signals, (v) => normSignal(v)),
       queues: dirMap(s.queues, (v) => num(v, null)),
       waiting: dirMap(s.waiting, (v) => num(v, null)),
+      // Controller priority score per approach (backend `_sample().priorities`).
+      // Copied verbatim: the page never recomputes a score or a schedule.
+      priorities: dirMap(s.priorities, (v) => num(v, null)),
       phase: s.phase ?? null,
       phaseState: s.phase_state ?? null,
       remaining: num(s.remaining, null),

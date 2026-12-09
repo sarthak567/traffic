@@ -514,7 +514,7 @@ def start(config: LiveConfig, model_name: str | None = None) -> LiveCamera:
             ))
         camera.start()
         _LIVE[session_id] = camera
-    log.info("live session %s started from source %s", session_id, source)
+    log.info("live session %s started from source %s", session_id, config.source)
     return camera
 
 

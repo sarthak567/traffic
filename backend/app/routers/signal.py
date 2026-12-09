@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -19,7 +19,14 @@ from ..crud import (
 from ..db import get_db
 from ..models import SignalRun
 from ..schemas import SignalControlIn
-from ..serializers import decision_dict, history_dict, measurement_dict, run_dict, run_list_dict
+from ..serializers import (
+    decision_dict,
+    history_dict,
+    measurement_dict,
+    run_dict,
+    run_list_dict,
+    signal_state_dict,
+)
 from ..services.signal_controller import (
     DEFAULT_CONFIG,
     PARAMETERS,
@@ -100,6 +107,9 @@ def run_signal_control(body: SignalControlIn, db: Session = Depends(get_db)) -> 
         "history": result["history"],
         "timeline": result["timeline"],
         "metrics": result["metrics"],
+        "corrections": result["corrections"],
+        "corrections_total": result["corrections_total"],
+        "corrections_per_direction": result["corrections_per_direction"],
         "baseline_metrics": baseline_metrics,
         "baseline": baseline,
         "improvement": improvement,
@@ -145,6 +155,23 @@ def get_run(run_id: str, db: Session = Depends(get_db)) -> dict[str, Any]:
         "end": run.end_ts.isoformat() if run.end_ts else None,
         "records": [measurement_dict(m) for m in measurements],
     }
+
+
+@router.get("/signal-runs/{run_id}/state")
+def get_run_state(
+    run_id: str,
+    t: float = Query(..., description="Simulation second to answer (0 .. last stored timeline sample)."),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """Authoritative intersection snapshot at second `t` of a stored run (spec §8).
+
+    404 for an unknown run, 422 when `t` falls outside the stored timeline. The
+    answer is the nearest stored sample at or before `t`; nothing is interpolated.
+    """
+    run = db.get(SignalRun, run_id)
+    if run is None:
+        raise NotFound(f"Signal run {run_id} not found")
+    return signal_state_dict(run, t)
 
 
 @router.delete("/signal-runs/{run_id}")

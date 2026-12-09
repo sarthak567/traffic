@@ -1,9 +1,12 @@
 """ORM rows -> JSON-ready dicts in the shapes of spec §7-§9."""
 from __future__ import annotations
 
+import bisect
+import math
 from datetime import datetime
 from typing import Any
 
+from .crud import InvalidInput
 from .models import (
     SignalDecision,
     SignalHistory,
@@ -182,4 +185,46 @@ def history_dict(h: SignalHistory, seq_by_decision: dict[int, int]) -> dict[str,
         "end": iso(h.end_timestamp),
         "duration": h.duration,
         "decision_seq": seq_by_decision.get(h.decision_id) if h.decision_id else None,
+    }
+
+
+def signal_state_dict(run: SignalRun, t: float) -> dict[str, Any]:
+    """Authoritative intersection snapshot at simulation second `t` of a stored run (spec §8).
+
+    The stored per-second timeline is the only source: the sample returned is the
+    nearest one at or before `t` (so a down-sampled long run still answers), and
+    `t` in the response is the second actually answered. `seq` is the decision in
+    force at that second (None before the first decision). Unknown runs are the
+    router's 404; `t` outside the stored timeline is a 422 (`InvalidInput`).
+    """
+    samples = [s for s in (run.timeline or []) if isinstance(s, dict)]
+    if not samples:
+        raise InvalidInput(f"Signal run {run.run_id} has no timeline to look up")
+    if not math.isfinite(t):
+        raise InvalidInput(f"t must be a finite number of simulation seconds (got {t!r})")
+    first_t = float(samples[0].get("t") or 0.0)
+    last_t = float(samples[-1].get("t") or 0.0)
+    if t < first_t or t > last_t:
+        raise InvalidInput(f"t={t:g} s is outside the stored timeline [{first_t:g}, {last_t:g}] s")
+
+    index = bisect.bisect_right([float(s.get("t") or 0.0) for s in samples], t) - 1
+    sample = samples[max(0, index)]
+    served_t = float(sample.get("t") or 0.0)
+    seq = max(
+        (d.seq for d in run.decisions if float(d.sim_offset) <= served_t + 1e-9),
+        default=None,
+    )
+    return {
+        "run_id": run.run_id,
+        "t": served_t,
+        "timestamp": sample.get("timestamp"),
+        "signals": sample.get("signals") or {},
+        "queues": sample.get("queues") or {},
+        "waiting": sample.get("waiting") or {},
+        "priorities": sample.get("priorities") or {},
+        "phase": sample.get("phase"),
+        "phase_state": sample.get("phase_state"),
+        "remaining": sample.get("remaining"),
+        "record_index": sample.get("record_index"),
+        "seq": seq,
     }

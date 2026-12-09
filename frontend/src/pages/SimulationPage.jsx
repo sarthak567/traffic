@@ -7,7 +7,7 @@
 //   * React state follows playback.subscribe() through useSyncExternalStore,
 //     so the HUD updates ~10×/s while the 3D scene reads the engine per frame.
 // No signal is decided here: lamps and demand come from the stored run.
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import clsx from 'clsx'
 import {
@@ -44,13 +44,15 @@ import {
   Select,
   Spinner,
 } from '../components/ui'
-import { buildRunModel, formatDuration, formatTs } from '../simulation/runModel'
+import { buildRunModel, formatDuration, formatTs, parseTs } from '../simulation/runModel'
 import { Playback, SPEEDS } from '../simulation/playback'
 import { deriveHud } from '../simulation/hud'
 import { simApi } from '../simulation/simApi'
+import { compareWithScene, normalizeRunState } from '../simulation/authoritative'
 import { SIGNAL_COLORS } from '../simulation/colors'
 import IntersectionScene, { CAMERA_PRESETS } from '../simulation/IntersectionScene'
-import { DecisionCard, DirectionTable, PhaseCard, SyncPanel } from '../simulation/HudPanels'
+import SourceVideoPanel from '../simulation/SourceVideoPanel'
+import { ApproachStatePanel, AuthoritativeStatePanel, DecisionCard, PhaseCard, SyncPanel } from '../simulation/HudPanels'
 import { Button as SimButton, DirName, Panel as SimPanel, PhaseStatePill, phaseLabel } from '../simulation/ui'
 
 // ---------------------------------------------------------------------------
@@ -272,9 +274,14 @@ function Viewport({ playback, snapshot, hud, model, cameraPreset, onCameraPreset
           )}
           <span className="h-3.5 w-px bg-slate-700" />
           {hud.perDir.map((d) => (
-            <span key={d.dir} className="inline-flex items-center gap-1 rounded bg-slate-900/80 px-1.5 py-0.5">
+            <span
+              key={d.dir}
+              className="inline-flex items-center gap-1 rounded bg-slate-900/80 px-1.5 py-0.5"
+              title={`${d.dir}: ${d.signal} · backend queue ${d.queueOrRecord != null ? d.queueOrRecord : 'unknown'} vehicle(s) · ${d.rendered} three.js model(s)${d.scale > 1 ? ` (1 model = ${d.scale} vehicles)` : ''}`}
+            >
               <DirName dir={d.dir} short className="text-[10px]" />
-              <span className="font-semibold tabular-nums text-slate-100">{d.count}</span>
+              <span className="font-semibold tabular-nums text-slate-100">{d.queueOrRecord != null ? Math.round(d.queueOrRecord) : '—'}</span>
+              <span className="tabular-nums text-[9px] text-slate-500">{d.rendered} mdl</span>
               <span
                 className="h-1.5 w-1.5 rounded-full"
                 style={{ background: SIGNAL_COLORS[d.signal] || '#94a3b8', boxShadow: `0 0 6px ${SIGNAL_COLORS[d.signal] || '#94a3b8'}` }}
@@ -296,11 +303,13 @@ function Viewport({ playback, snapshot, hud, model, cameraPreset, onCameraPreset
 // Playback controls
 // ---------------------------------------------------------------------------
 
-function PlaybackBar({ playback, snapshot, model, hud }) {
+function PlaybackBar({ playback, snapshot, model, hud, onProbe }) {
   const decisions = model.decisions
   const index = hud.decisionIndex
   const playLabel = snapshot.playing ? 'Pause' : snapshot.ended ? 'Replay' : snapshot.atStart ? 'Start' : 'Resume'
 
+  // Every transport action that changes the instant also asks the backend for
+  // the authoritative state of that instant (scrub is debounced).
   const jumpPrev = () => {
     const t = playback.time
     let prev = 0
@@ -309,21 +318,37 @@ function PlaybackBar({ playback, snapshot, model, hud }) {
       else break
     }
     playback.seek(prev)
+    onProbe?.()
   }
   const jumpNext = () => {
     const t = playback.time
     const next = decisions.find((d) => d.t > t + 0.3)
     if (next) playback.seek(next.t)
+    onProbe?.()
   }
 
   return (
     <SimPanel bodyClassName="px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-        <SimButton variant="primary" onClick={() => playback.toggle()} className="min-w-[94px]">
+        <SimButton
+          variant="primary"
+          onClick={() => {
+            playback.toggle()
+            if (!playback.playing) onProbe?.()
+          }}
+          className="min-w-[94px]"
+        >
           {snapshot.playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
           {playLabel}
         </SimButton>
-        <SimButton onClick={() => playback.reset()} disabled={snapshot.atStart && !snapshot.playing} title="Stop and return to t = 0">
+        <SimButton
+          onClick={() => {
+            playback.reset()
+            onProbe?.()
+          }}
+          disabled={snapshot.atStart && !snapshot.playing}
+          title="Stop and return to t = 0"
+        >
           <RotateCcw size={14} aria-hidden />
           Reset
         </SimButton>
@@ -377,7 +402,11 @@ function PlaybackBar({ playback, snapshot, model, hud }) {
           max={model.duration}
           step={0.1}
           value={Math.min(snapshot.time, model.duration)}
-          onChange={(e) => playback.seek(Number(e.target.value))}
+          onChange={(e) => {
+            playback.seek(Number(e.target.value))
+            onProbe?.(220)
+          }}
+          onPointerUp={() => onProbe?.()}
           aria-label="Seek through the simulation"
         />
       </div>
@@ -621,15 +650,21 @@ function LandingView() {
       )}
 
       <Panel title="How the replay works" subtitle="SPEC §11 — the simulation never decides signals">
-        <div className="grid gap-4 text-[0.86rem] leading-relaxed text-muted sm:grid-cols-3">
+        <div className="grid gap-4 text-[0.86rem] leading-relaxed text-muted sm:grid-cols-2 lg:grid-cols-4">
           <p>
             <span className="mb-1 block text-[0.78rem] font-medium uppercase tracking-[0.06em] text-slate-400">Signals</span>
             Every lamp follows the run&apos;s stored signal history at the current sim time; the controller is the only decision maker.
           </p>
           <p>
-            <span className="mb-1 block text-[0.78rem] font-medium uppercase tracking-[0.06em] text-slate-400">Demand</span>
-            The vehicles on each approach are the latest measurement&apos;s count, capped at 14 models per approach; above that one model
-            stands for several vehicles (shown as <span className="font-mono text-slate-300">1:N</span>).
+            <span className="mb-1 block text-[0.78rem] font-medium uppercase tracking-[0.06em] text-slate-400">Backend state</span>
+            Queue, waiting time, priority, phase and remaining are read from the run&apos;s stored per-second timeline, per approach, and the
+            total is their sum — no queue, priority or schedule is recomputed. The page can also query the backend for one instant to
+            cross-check.
+          </p>
+          <p>
+            <span className="mb-1 block text-[0.78rem] font-medium uppercase tracking-[0.06em] text-slate-400">Models vs queue</span>
+            Each approach card prints <span className="font-mono text-slate-300">rendered N of M</span>: N three.js models (hard cap 14) for a
+            backend queue of M vehicles, so 14 models is never read as a 14-vehicle queue.
           </p>
           <p>
             <span className="mb-1 block text-[0.78rem] font-medium uppercase tracking-[0.06em] text-slate-400">Determinism</span>
@@ -671,10 +706,116 @@ function RunView({ runId }) {
   )
   const hud = useMemo(() => (model && playback ? deriveHud(model, playback.engine) : null), [model, playback, snapshot])
 
+  // ---- source video (only for runs computed from a recorded session) ------
+  const isVideoRun = model?.sourceType === 'video_generated'
+  const sessionState = useApi(() => simApi.getSession(model?.sourceId), [model?.sourceId], {
+    enabled: isVideoRun && !!model?.sourceId,
+  })
+  const [showVideo, setShowVideo] = useState(true)
+  const toggleVideo = useCallback(() => setShowVideo((v) => !v), [])
+
+  // Offset of the run's t = 0 (first record) inside the footage, so the player
+  // can follow the simulation clock instead of its own timeline.
+  const videoOffsetSeconds = useMemo(() => {
+    const session = sessionState.data
+    if (!model || !session) return 0
+    const started = parseTs(session.recording_start ?? session.start_time)
+    if (started == null || !Number.isFinite(model.startMs)) return 0
+    return (model.startMs - started) / 1000
+  }, [model, sessionState.data])
+
+  // ---- authoritative state probes (GET /api/signal-runs/{id}/state?t=…) ----
+  // A probe captures the instant AND what the scene draws at that instant, so
+  // the comparison can never mix two different times. Probes are clamped to the
+  // run's own stored timeline: the endpoint answers from that timeline and
+  // rejects anything outside it (422).
+  const timelineRange = useMemo(() => {
+    const tl = model?.timeline
+    if (!tl || !tl.length) return null
+    return { first: tl[0].t, last: tl[tl.length - 1].t }
+  }, [model])
+  const [probe, setProbe] = useState(() => ({ t: 0, seq: 0, scene: null }))
+  const probeTimer = useRef(null)
+  const takeProbe = useCallback(() => {
+    if (!playback || !model) return
+    const scene = deriveHud(model, playback.engine)
+    const rounded = Math.round(scene.t * 100) / 100
+    const t = timelineRange ? Math.min(Math.max(rounded, timelineRange.first), timelineRange.last) : rounded
+    const sameInstant = Math.abs(scene.t - t) < 0.05
+    setProbe((prev) => ({
+      t,
+      seq: prev.seq + 1,
+      // Only compare when the scene really is at the probed instant.
+      scene: sameInstant
+        ? {
+            t: scene.t,
+            perDir: scene.perDir.map((d) => ({ dir: d.dir, rendered: d.rendered, scale: d.scale, signal: d.signal, count: d.count })),
+          }
+        : null,
+    }))
+  }, [playback, model, timelineRange])
+  const requestProbe = useCallback(
+    (delay = 0) => {
+      if (probeTimer.current) {
+        clearTimeout(probeTimer.current)
+        probeTimer.current = null
+      }
+      if (delay > 0) probeTimer.current = setTimeout(() => {
+        probeTimer.current = null
+        takeProbe()
+      }, delay)
+      else takeProbe()
+    },
+    [takeProbe],
+  )
+  useEffect(
+    () => () => {
+      if (probeTimer.current) clearTimeout(probeTimer.current)
+    },
+    [],
+  )
+
+  const [authState, setAuthState] = useState({ status: 'idle', probe: null, data: null, error: null })
+  useEffect(() => {
+    if (!probe.seq) return undefined
+    const controller = new AbortController()
+    let alive = true
+    setAuthState({ status: 'loading', probe, data: null, error: null })
+    simApi
+      .getRunState(runId, probe.t, controller.signal)
+      .then((data) => {
+        if (alive) setAuthState({ status: 'ok', probe, data, error: null })
+      })
+      .catch((err) => {
+        if (alive && err?.name !== 'AbortError') setAuthState({ status: 'error', probe, data: null, error: err })
+      })
+    return () => {
+      alive = false
+      controller.abort()
+    }
+  }, [runId, probe])
+
+  const backendState = useMemo(
+    () => (authState.status === 'ok' && authState.data ? normalizeRunState(authState.data, { t: authState.probe.t }) : null),
+    [authState],
+  )
+  const comparison = useMemo(
+    () => (backendState && authState.probe?.scene ? compareWithScene(backendState, authState.probe.scene) : null),
+    [backendState, authState],
+  )
+  const authError = authState.status === 'error' ? authState.error : null
+  const probedT = backendState?.t ?? authState.probe?.t ?? null
+
   const [cameraPreset, setCameraPreset] = useState(() => ({ name: 'iso', nonce: 0 }))
   const [showLabels, setShowLabels] = useState(true)
 
-  const seek = useCallback((t) => playback?.seek(t), [playback])
+  const seek = useCallback(
+    (t) => {
+      playback?.seek(t)
+      requestProbe()
+    },
+    [playback, requestProbe],
+  )
   const pickCamera = useCallback((name) => setCameraPreset((p) => ({ name, nonce: p.nonce + 1 })), [])
   const toggleLabels = useCallback(() => setShowLabels((v) => !v), [])
 
@@ -688,20 +829,24 @@ function RunView({ runId }) {
       if (e.code === 'Space') {
         e.preventDefault()
         playback.toggle()
+        if (!playback.playing) requestProbe()
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault()
         playback.seek(playback.time - 5)
+        requestProbe()
       } else if (e.key === 'ArrowRight') {
         e.preventDefault()
         playback.seek(playback.time + 5)
+        requestProbe()
       } else if (e.key === 'Home') {
         e.preventDefault()
         playback.seek(0)
+        requestProbe()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [playback])
+  }, [playback, requestProbe])
 
   const openRun = useCallback((id) => navigate(`/simulation/${encodeURIComponent(id)}`), [navigate])
   const reloadRuns = useCallback(() => runsState.reload({ silent: true }), [runsState.reload])
@@ -800,6 +945,8 @@ function RunView({ runId }) {
   const source = sourceLabel(model.sourceType)
   const startText = model.startMs ? formatTs(model.startMs) : '—'
   const sparseRun = !model.timeline.length || !model.records.length
+  const videoVisible = isVideoRun && showVideo
+  const totals = hud.totals
 
   return (
     <div className="space-y-4">
@@ -848,23 +995,85 @@ function RunView({ runId }) {
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] 2xl:grid-cols-[minmax(0,1fr)_450px]">
         <div className="min-w-0 space-y-4">
-          <Viewport
-            playback={playback}
-            snapshot={snapshot}
-            hud={hud}
-            model={model}
-            cameraPreset={cameraPreset}
-            onCameraPreset={pickCamera}
-            showLabels={showLabels}
-            onToggleLabels={toggleLabels}
-          />
-          <PlaybackBar playback={playback} snapshot={snapshot} model={model} hud={hud} />
+          {/* source bar: what the two columns are, and the video toggle */}
+          {isVideoRun ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-700/50 bg-slate-900/70 px-3 py-2">
+              <p className="text-[0.82rem] leading-snug text-slate-400">
+                <span className="font-medium text-slate-200">Left: recorded footage with detections.</span>{' '}
+                <span className="font-medium text-slate-200">Right: modelled 3D positions</span> — an abstract model of the same demand, not
+                a reconstruction of the footage.
+              </p>
+              <SimButton variant="default" active={showVideo} onClick={toggleVideo} title="Show or hide the recorded footage next to the 3D scene">
+                <Cctv size={13} aria-hidden />
+                Source video {showVideo ? 'on' : 'off'}
+              </SimButton>
+            </div>
+          ) : (
+            <div className="flex items-start gap-2 rounded-xl border border-slate-700/50 bg-slate-900/70 px-3 py-2 text-[0.82rem] leading-snug text-slate-400">
+              <FileSpreadsheet size={14} className="mt-0.5 shrink-0 text-slate-500" aria-hidden />
+              <span>
+                <span className="font-medium text-slate-200">The source is a data file</span> (
+                {model.sourceName || model.sourceId || '—'} · {source}), so there is no footage to show next to the 3D scene.
+              </span>
+            </div>
+          )}
+
+          <div className={clsx('grid gap-4', videoVisible && '2xl:grid-cols-2 2xl:items-start')}>
+            {videoVisible ? (
+              <SourceVideoPanel
+                session={sessionState.data}
+                sessionId={model.sourceId}
+                loading={sessionState.loading && !sessionState.data}
+                error={sessionState.error}
+                offsetSeconds={videoOffsetSeconds}
+                time={snapshot.time}
+                playing={snapshot.playing}
+                speed={snapshot.speed}
+              />
+            ) : null}
+
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-400">
+                <Box size={12} className="text-slate-500" aria-hidden />
+                Modelled 3D positions
+                <span className="rounded border border-slate-700/60 bg-slate-800/60 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-300">
+                  not a reconstruction
+                </span>
+                <span className="ml-auto font-normal normal-case tracking-normal text-slate-500">
+                  backend queue Σ {totals.queue != null ? Math.round(totals.queue) : '—'} · {totals.rendered} model
+                  {totals.rendered === 1 ? '' : 's'}
+                </span>
+              </div>
+              <Viewport
+                playback={playback}
+                snapshot={snapshot}
+                hud={hud}
+                model={model}
+                cameraPreset={cameraPreset}
+                onCameraPreset={pickCamera}
+                showLabels={showLabels}
+                onToggleLabels={toggleLabels}
+              />
+            </div>
+          </div>
+
+          <PlaybackBar playback={playback} snapshot={snapshot} model={model} hud={hud} onProbe={requestProbe} />
         </div>
 
         <aside className="min-w-0 space-y-4">
           <PhaseCard hud={hud} />
+          <ApproachStatePanel hud={hud} />
+          <AuthoritativeStatePanel
+            runId={model.runId || runId}
+            probedT={probedT}
+            simT={hud.t}
+            state={backendState}
+            comparison={comparison}
+            loading={authState.status === 'loading'}
+            error={authError}
+            onProbe={() => requestProbe()}
+          />
           <DecisionCard hud={hud} model={model} onSeek={seek} />
-          <DirectionTable hud={hud} />
           <SyncPanel hud={hud} />
         </aside>
       </div>

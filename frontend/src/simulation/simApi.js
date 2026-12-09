@@ -48,6 +48,15 @@ const asList = (data, ...keys) => {
 export const simApi = {
   listRuns: (signal) => request('/api/signal-runs', { signal }).then((d) => asList(d, 'runs', 'items', 'results')),
   getRun: (runId, signal) => request(`/api/signal-runs/${encodeURIComponent(runId)}`, { signal }),
+  /**
+   * Authoritative state of a stored run at one sim second (SPEC §7/§8).
+   * Contract documented in authoritative.js — the page never invents a value
+   * when this endpoint is missing; it shows the error instead.
+   */
+  getRunState: (runId, t, signal) =>
+    request(`/api/signal-runs/${encodeURIComponent(runId)}/state?t=${encodeURIComponent(Number(t).toFixed(2))}`, { signal }),
+  /** One session (video source of a `video_generated` run: annotated video + start time). */
+  getSession: (sessionId, signal) => request(`/api/sessions/${encodeURIComponent(sessionId)}`, { signal }),
   listSessions: (signal) => request('/api/sessions', { signal }).then((d) => asList(d, 'sessions', 'items', 'results')),
   listScenarios: (signal) => request('/api/scenarios', { signal }).then((d) => asList(d, 'scenarios', 'items', 'results')),
   /** Run the adaptive controller (with fixed-time baseline) and save the run. */

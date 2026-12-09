@@ -17,6 +17,44 @@ green light). On every tick:
 3. Discharge - each green approach releases `saturation_flow * lanes` vehicles/s.
 4. Account   - waiting times, vehicle delay and a timeline sample are recorded.
 
+Queue accounting (per approach, auditable)
+------------------------------------------
+An observation is an *absolute* measurement of the queue, so the controller books
+the difference between the measurement and its own estimate instead of silently
+overwriting it. With `estimated` = the queue the controller carried into that
+simulation second (after the previous second's discharge):
+
+* delta = observed - estimated
+* delta > 0  -> new demand: `arrivals[d] += delta` ("new vehicles that appeared
+                since the last observation").
+* delta < 0  -> the estimate was too high (vehicles never queued, or left by
+                another route): `corrections[d] += delta`, a negative number.
+                Arrivals are never reduced - a downward revision is booked on its
+                own line, so the two are separately visible.
+* the first observation of a run (t = 0) is the backlog the controller inherits:
+  it fills `initial_queue[d]` and is *not* counted as an arrival.
+* the queue always becomes the observed value, i.e. q = q + delta, so the books
+  close exactly for every direction and every run:
+
+      initial + arrivals + corrections - departures = final queue
+
+  `departures[d]` are the vehicles actually released by discharge - the same
+  number the long-standing `served` counter holds - and the result exposes the
+  identity per direction (`metrics["conservation"]`) plus a `balanced` verdict
+  (|residual| <= 0.51 vehicles, i.e. rounding slack only).
+* every |delta| > 0.5 vehicles is additionally recorded as
+  `{t, direction, estimated, observed, delta}` in the run result's `corrections`
+  (first 500 kept, total count and per-direction totals alongside). The 0.5
+  threshold only controls *reporting*: sub-threshold deltas still move the queue
+  and still sit in the `arrivals` / `corrections` sums, they are just not listed.
+* if several records fall into the same simulation second, only the newest is
+  applied (as before) and only that one contributes a delta; counts are absolute
+  queue measurements, so the skipped record is contained in the applied one.
+* a `queue_zero_event` is counted for every green phase and approach whose queue
+  reaches exactly 0 while that green runs, provided the approach carried at least
+  one vehicle at some point during that same green (a green that starts and ends
+  empty is not an event).
+
 Priority of an approach d (the score the adaptive controller ranks by):
 
     P[d] = w_count * queue[d] + w_density * level_score[d]
@@ -116,6 +154,13 @@ GREEN, YELLOW, RED = "green", "yellow", "red"
 ALL_RED = "all_red"  # phase state between yellow and the next green
 SINGLE_RECORD_HORIZON_S = 60  # simulated time after the last record when only one record exists
 MAX_TIMELINE_SAMPLES = 20_000  # longer runs sample the timeline every N ticks
+
+# Queue accounting: report an observation that moved the queue by more than this
+# many vehicles, keep at most the first MAX_CORRECTIONS of them, and accept a
+# conservation residual of up to CONSERVATION_TOLERANCE vehicles (rounding slack).
+CORRECTION_THRESHOLD = 0.5
+MAX_CORRECTIONS = 500
+CONSERVATION_TOLERANCE = 0.51
 
 
 def resolve_config(overrides: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -265,6 +310,25 @@ class _Simulation:
         self.cycles = 0
         self._cycle_served: set[int] = set()
 
+        # Queue accounting (per approach): booked from the observations, never faked.
+        self.initial_queue = dict.fromkeys(DIRECTIONS, 0.0)  # backlog inherited at t = 0
+        self.arrivals = dict.fromkeys(DIRECTIONS, 0.0)  # cumulative new demand
+        self.departures = dict.fromkeys(DIRECTIONS, 0.0)  # cumulative released by discharge
+        self.corrections_sum = dict.fromkeys(DIRECTIONS, 0.0)  # cumulative downward revisions (<= 0)
+        self.corrections: list[dict[str, Any]] = []  # reported corrections, capped
+        self.corrections_total = 0  # every reported correction, including the dropped ones
+        self.corrections_per_direction: dict[str, dict[str, Any]] = {
+            d: {"count": 0, "up": 0, "down": 0, "delta_sum": 0.0} for d in DIRECTIONS
+        }
+        self.observed_any = False  # the first observation fills initial_queue
+        self.tick_arrivals = dict.fromkeys(DIRECTIONS, 0.0)  # arrivals seen in the current second
+        self.final_queue = dict.fromkeys(DIRECTIONS, 0.0)  # queue carried out of the run
+        self.served_this_green = dict.fromkeys(DIRECTIONS, 0.0)  # released since the current green began
+        self.queue_zero_events = 0  # green phases that cleared their queue
+        self.zero_events_per_direction: dict[str, int] = dict.fromkeys(DIRECTIONS, 0)
+        self._green_positive: set[str] = set()  # approaches that carried vehicles during this green
+        self._green_cleared: set[str] = set()  # approaches already counted as cleared in this green
+
     # ---- main loop --------------------------------------------------------
 
     def run(self) -> dict[str, Any]:
@@ -273,11 +337,14 @@ class _Simulation:
             t = k * self.step
             new_record = self._observe(t)
             queues_seen, waits_seen, prios = dict(self.q), dict(self.w), self._priorities()
+            arrivals_seen = dict(self.tick_arrivals)
             self._phase_logic(t, k, new_record)
             signals = self._signals()
+            released = self._discharge(signals)
             if k % stride == 0:
-                self.timeline.append(self._sample(t, signals, queues_seen, waits_seen, prios))
-            self._discharge(signals)
+                self.timeline.append(
+                    self._sample(t, signals, queues_seen, waits_seen, prios, arrivals_seen, released)
+                )
             self._update_waiting(signals)
             self.total_delay += sum(self.q[d] for d in DIRECTIONS if signals[d] != GREEN) * self.step
             self.trace.append((tuple(signals[d] for d in DIRECTIONS), len(self.decisions)))
@@ -285,20 +352,58 @@ class _Simulation:
         return self._result()
 
     def _observe(self, t: int) -> bool:
-        """Step 1: adopt every record whose time has been reached (the newest wins)."""
+        """Step 1: adopt every record whose time has been reached (the newest wins).
+
+        The adopted observation replaces the queue estimates and is booked into the
+        queue accounting exactly as the module docstring describes.
+        """
         new = False
         while self.rec_idx + 1 < len(self.recs) and self.recs[self.rec_idx + 1].offset <= t + 1e-9:
             self.rec_idx += 1
             new = True
-        if new:
-            rec = self.recs[self.rec_idx]
-            for d in DIRECTIONS:
-                self.q[d] = float(rec.counts[d])  # observation overrides the estimate
-                self.dens[d] = rec.densities[d]
-                self.occ[d] = rec.occupancy[d]
-                if rec.counts[d] > 0:
-                    self.had_demand.add(d)
-        return new
+        self.tick_arrivals = dict.fromkeys(DIRECTIONS, 0.0)
+        if not new:
+            return False
+        rec = self.recs[self.rec_idx]
+        first = not self.observed_any
+        for d in DIRECTIONS:
+            estimated = self.q[d]
+            observed = float(rec.counts[d])
+            self.q[d] = observed  # observation overrides the estimate
+            self.dens[d] = rec.densities[d]
+            self.occ[d] = rec.occupancy[d]
+            if rec.counts[d] > 0:
+                self.had_demand.add(d)
+            self._book_observation(t, d, estimated, observed, first=first)
+        self.observed_any = True
+        return True
+
+    def _book_observation(self, t: int, d: str, estimated: float, observed: float, *, first: bool) -> None:
+        """Split one observation into initial queue / arrivals / corrections (module docstring)."""
+        if first:
+            self.initial_queue[d] = observed
+            return
+        delta = observed - estimated
+        if delta > 0:
+            self.arrivals[d] += delta
+            self.tick_arrivals[d] = delta
+        elif delta < 0:
+            self.corrections_sum[d] += delta
+        if abs(delta) <= CORRECTION_THRESHOLD:  # sub-threshold: booked, only not listed
+            return
+        self.corrections_total += 1
+        stats = self.corrections_per_direction[d]
+        stats["count"] += 1
+        stats["up" if delta > 0 else "down"] += 1
+        stats["delta_sum"] += delta
+        if len(self.corrections) < MAX_CORRECTIONS:
+            self.corrections.append({
+                "t": float(t),
+                "direction": d,
+                "estimated": round(estimated, 2),
+                "observed": observed,
+                "delta": round(delta, 2),
+            })
 
     def _phase_logic(self, t: int, k: int, new_record: bool) -> None:
         """Step 2: advance the GREEN -> YELLOW -> ALL_RED -> GREEN state machine."""
@@ -432,6 +537,11 @@ class _Simulation:
             self.wait_weight += self.q[d]
         self.phase, self.state, self.elapsed = idx, GREEN, 0
         self.planned, self.hold, self.green_start_tick = green, False, k
+        # A new green starts with an empty per-green ledger: served_this_green and the
+        # zero-event bookkeeping only ever describe the green that is running now.
+        self.served_this_green = dict.fromkeys(DIRECTIONS, 0.0)
+        self._green_positive = set()
+        self._green_cleared = set()
         self._cycle_served.add(idx)
         if len(self._cycle_served) == n:
             self.cycles += 1
@@ -488,6 +598,7 @@ class _Simulation:
 
     def _decide(self, t: int, dtype: str, green: float, reason: str, prios: dict[str, float]) -> None:
         assert self.phase is not None
+        signals = self._signals()
         self.decisions.append({
             "seq": len(self.decisions) + 1,
             "timestamp": _iso(self.t0 + timedelta(seconds=t)),
@@ -495,14 +606,28 @@ class _Simulation:
             "decision_type": dtype,
             "selected_direction": self._name(self.phase),
             "green_duration": float(green),
-            "signals": self._signals(),
+            "signals": signals,
             "priorities": dict(prios),
             "counts": {d: round(self.q[d], 2) for d in DIRECTIONS},
             "waiting": {d: round(self.w[d], 2) for d in DIRECTIONS},
             "densities": dict(self.dens),
             "record_index": self.rec_idx,
+            # Per-green ledger and the residual queue this decision leaves behind.
+            "served_this_green": {d: round(self.served_this_green[d], 2) for d in DIRECTIONS},
+            "queue_after": self._queue_after_tick(signals),
             "reason": reason,
         })
+
+    def _queue_after_tick(self, signals: Mapping[str, str]) -> dict[str, float]:
+        """Residual queue per approach once this second's discharge has run (next second's start)."""
+        capacity = self.cfg["saturation_flow"] * self.cfg["lanes"] * self.step
+        residual: dict[str, float] = {}
+        for d in DIRECTIONS:
+            queue = self.q[d]
+            if signals[d] == GREEN and queue > 0:
+                queue -= min(queue, capacity)
+            residual[d] = round(max(0.0, queue), 2)
+        return residual
 
     # ---- per-tick mechanics -----------------------------------------------
 
@@ -513,16 +638,38 @@ class _Simulation:
                 signals[d] = self.state
         return signals
 
-    def _discharge(self, signals: Mapping[str, str]) -> None:
-        """Step 4: green approaches release saturation_flow x lanes vehicles per second."""
+    def _discharge(self, signals: Mapping[str, str]) -> dict[str, float]:
+        """Step 4: green approaches release saturation_flow x lanes vehicles per second.
+
+        Returns the vehicles released in this second; they are the only way a queue
+        can shrink before the next observation, and they feed `departures`,
+        `served` (unchanged semantics), `served_this_green` and the zero events.
+        """
         capacity = self.cfg["saturation_flow"] * self.cfg["lanes"] * self.step
+        released: dict[str, float] = dict.fromkeys(DIRECTIONS, 0.0)
         for d in DIRECTIONS:
-            if signals[d] == GREEN and self.q[d] > 0:
-                released = min(self.q[d], capacity)
-                self.q[d] -= released
-                self.served[d] += released
+            if signals[d] != GREEN:
+                continue
+            if self.q[d] > 0:  # vehicles were waiting at the start of this green second
+                self._green_positive.add(d)
+                amount = min(self.q[d], capacity)
+                self.q[d] -= amount
+                self.served[d] += amount
+                self.departures[d] += amount
+                self.served_this_green[d] += amount
+                released[d] = amount
                 if self.q[d] < 1e-9:
                     self.q[d] = 0.0
+            self._note_queue_level(d)
+        return released
+
+    def _note_queue_level(self, d: str) -> None:
+        """Count a green phase that cleared its queue (see the module docstring)."""
+        if self.q[d] > 0 or d not in self._green_positive or d in self._green_cleared:
+            return
+        self._green_cleared.add(d)
+        self.queue_zero_events += 1
+        self.zero_events_per_direction[d] += 1
 
     def _update_waiting(self, signals: Mapping[str, str]) -> None:
         """Step 5: waiting grows on non-green approaches with vehicles, resets on green or empty queue."""
@@ -536,7 +683,8 @@ class _Simulation:
                 self.max_wait[d] = max(self.max_wait[d], self.w[d])
 
     def _sample(self, t: int, signals: dict[str, str], queues: dict[str, float],
-                waits: dict[str, float], prios: dict[str, float]) -> dict[str, Any]:
+                waits: dict[str, float], prios: dict[str, float],
+                arrivals: Mapping[str, float], departures: Mapping[str, float]) -> dict[str, Any]:
         cfg = self.cfg
         if self.state == GREEN:
             remaining = self.planned - self.elapsed
@@ -550,6 +698,12 @@ class _Simulation:
             "signals": signals,
             "queues": {d: round(queues[d], 2) for d in DIRECTIONS},
             "waiting": {d: round(waits[d], 2) for d in DIRECTIONS},
+            # Queue accounting for this second: demand seen by its observation, the
+            # discharge it performed (`queues` above is sampled before that discharge,
+            # exactly as before), and the cumulative released totals.
+            "arrivals": {d: round(arrivals[d], 2) for d in DIRECTIONS},
+            "departures": {d: round(departures[d], 2) for d in DIRECTIONS},
+            "served_totals": {d: round(self.served[d], 2) for d in DIRECTIONS},
             "priorities": prios,
             "phase": self._name(self.phase) if self.state != ALL_RED and self.phase is not None else None,
             "phase_state": self.state,
@@ -682,6 +836,7 @@ class _Simulation:
     def _result(self) -> dict[str, Any]:
         history, safety, green_stats = self._analyse_trace()
         total_time = float(self.n_ticks * self.step)
+        self.final_queue = dict(self.q)
         per_direction = {}
         for d in DIRECTIONS:
             green_time, green_count = green_stats[d]
@@ -693,6 +848,11 @@ class _Simulation:
                 "max_wait_s": self.max_wait[d],
                 "served": round(self.served[d], 1),
             }
+        conservation = self._conservation()
+        corrections_per_direction = {
+            d: {**stats, "delta_sum": round(stats["delta_sum"], 2)}
+            for d, stats in self.corrections_per_direction.items()
+        }
         max_wait = max(self.max_wait.values())
         metrics = {
             "avg_wait_s": round(self.wait_weighted / self.wait_weight, 2) if self.wait_weight else 0.0,
@@ -705,6 +865,18 @@ class _Simulation:
             "sim_duration_s": total_time,
             "num_records": len(self.recs),
             "record_interval_s": self.record_interval,
+            # Queue accounting: every number below is summed from the simulation above.
+            "arrivals_total": round(sum(self.arrivals.values()), 2),
+            "departures_total": round(sum(self.departures.values()), 2),
+            "initial_queue": {d: round(self.initial_queue[d], 2) for d in DIRECTIONS},
+            "final_queue": {d: round(self.final_queue[d], 2) for d in DIRECTIONS},
+            "queue_zero_events": self.queue_zero_events,
+            "queue_zero_events_per_direction": dict(self.zero_events_per_direction),
+            "corrections_total": self.corrections_total,
+            "corrections_per_direction": corrections_per_direction,
+            "correction_threshold": CORRECTION_THRESHOLD,
+            "conservation": conservation,
+            "balanced": all(row["balanced"] for row in conservation.values()),
             "per_direction": per_direction,
             "safety": safety,
             "starvation": {
@@ -721,8 +893,32 @@ class _Simulation:
             "history": history,
             "timeline": self.timeline,
             "metrics": metrics,
+            "corrections": list(self.corrections),
+            "corrections_total": self.corrections_total,
+            "corrections_per_direction": corrections_per_direction,
             "decision_hash": decision_hash(self.decisions),
         }
+
+    def _conservation(self) -> dict[str, dict[str, Any]]:
+        """Per-direction queue balance: initial + arrivals + corrections - departures = final."""
+        rows: dict[str, dict[str, Any]] = {}
+        for d in DIRECTIONS:
+            initial = round(self.initial_queue[d], 2)
+            arrivals = round(self.arrivals[d], 2)
+            departures = round(self.departures[d], 2)
+            corrections = round(self.corrections_sum[d], 2)
+            final = round(self.final_queue[d], 2)
+            residual = initial + arrivals - departures + corrections - final
+            rows[d] = {
+                "initial": initial,
+                "arrivals": arrivals,
+                "departures": departures,
+                "corrections": corrections,
+                "final": final,
+                "residual": round(residual, 2),
+                "balanced": abs(residual) <= CONSERVATION_TOLERANCE,
+            }
+        return rows
 
     def _analyse_trace(self) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, tuple[float, int]]]:
         """Build signal-state intervals and verify the safety rules from the emitted signals alone."""

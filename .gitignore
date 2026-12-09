@@ -27,3 +27,7 @@ models/*.onnx
 .env
 *.local
 .claude/settings.local.json
+
+# runtime logs
+logs/
+*.log
