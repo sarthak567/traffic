@@ -133,7 +133,12 @@ def main() -> None:
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
-    print(f"wrote {out.relative_to(ROOT)}  ({out.stat().st_size / 1024:.0f} KB, {len(chosen)} images)")
+    shown = out.resolve()
+    try:
+        shown = shown.relative_to(ROOT)
+    except ValueError:
+        pass
+    print(f"wrote {shown}  ({out.stat().st_size / 1024:.0f} KB, {len(chosen)} images)")
     if args.open:
         webbrowser.open(out.as_uri())
 
